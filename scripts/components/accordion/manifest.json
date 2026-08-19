@@ -1,0 +1,12 @@
+{
+  "id": "accordion",
+  "name": "Accordion",
+  "kind": "hand-rolled",
+  "slotCompatibility": ["any"],
+  "defaultGating": "none",
+  "fields": {
+    "Item-Order": "Comma-separated Labels defining which accordion items exist and their order (e.g. 'One, Two, Three')",
+    "Item-Title-<Label>": "Accordion header title (optional, defaults to the Label space-cased, e.g. 'MyLabel' -> 'My Label')",
+    "Item-Body-<Label>": "Accordion panel body — required, raw HTML allowed (trusted authored content)"
+  }
+}

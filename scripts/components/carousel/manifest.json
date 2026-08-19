@@ -1,0 +1,12 @@
+{
+  "id": "carousel",
+  "name": "Carousel",
+  "kind": "hand-rolled",
+  "slotCompatibility": ["any"],
+  "defaultGating": "none",
+  "fields": {
+    "Item-Order": "Comma-separated Labels defining which cards exist and their order (e.g. 'A, B, C')",
+    "Item-Title-<Label>": "Card title (optional, defaults to the Label space-cased, e.g. 'MyLabel' -> 'My Label')",
+    "Item-Body-<Label>": "Card body — required, raw HTML allowed (trusted authored content)"
+  }
+}

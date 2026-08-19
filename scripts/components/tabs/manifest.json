@@ -1,0 +1,12 @@
+{
+  "id": "tabs",
+  "name": "Tab Deck",
+  "kind": "hand-rolled",
+  "slotCompatibility": ["any"],
+  "defaultGating": "checklist",
+  "fields": {
+    "Item-Order": "Comma-separated Labels defining which tabs exist and their order (e.g. 'Verbal, Written, Digital')",
+    "Item-Title-<Label>": "Tab button title (optional, defaults to the Label space-cased, e.g. 'MyLabel' -> 'My Label')",
+    "Item-Body-<Label>": "Tab panel body — required, raw HTML allowed (trusted authored content)"
+  }
+}

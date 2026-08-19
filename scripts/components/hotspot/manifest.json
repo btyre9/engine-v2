@@ -1,0 +1,16 @@
+{
+  "id": "hotspot",
+  "name": "Hotspot Markers",
+  "kind": "hand-rolled",
+  "slotCompatibility": ["any"],
+  "defaultGating": "checklist",
+  "fields": {
+    "Image-File": "Background image filename, resolved to ../assets/images/<file> (optional; onerror hides the image if missing)",
+    "Hotspot-Order": "Required — comma-separated list of Labels defining which hotspots exist and their order, e.g. 'Alpha, Beta'",
+    "Item-<Label>-Pos": "Required per label — marker position on the background, 'X%,Y%'",
+    "Item-<Label>-Body": "Popover body HTML (required per label; placeholder comment emitted if absent)",
+    "Item-<Label>-Title": "Popover heading (optional, falls back to the label)",
+    "Item-<Label>-Eyebrow": "Small category label above the popover title (optional)",
+    "Item-<Label>-Side": "Popover open side, 'left'|'right' (optional; auto-derived from X position when omitted)"
+  }
+}

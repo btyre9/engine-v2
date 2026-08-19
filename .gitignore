@@ -1,0 +1,31 @@
+node_modules/
+output/
+storyboard/course.md
+storyboard/vo_manifest.csv
+course/data/tts_script.csv
+course/data/course.data.json
+course/slides/
+course/assets/audio/vo/*.mp3
+course/assets/captions/*.vtt
+.env
+*.zip
+
+# Build artifacts of the layout+component compiler (scripts/compile.js) —
+# regenerated from scripts/components/*/component.{js,css} on every compile,
+# same reasoning as output/: derived, not source.
+course/assets/components/
+
+# Per-module H5P content packages (.h5p files + their extracted folders) —
+# module-owned authored content, same as storyboard/course.md above, not
+# part of the shared engine template.
+course/assets/h5p/
+
+# macOS junk
+.DS_Store
+._*
+
+# local Claude settings (settings.json + launch.json stay shared)
+.claude/settings.local.json
+
+# stray FUSE temp files
+.fuse_hidden*

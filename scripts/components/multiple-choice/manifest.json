@@ -1,0 +1,11 @@
+{
+  "id": "multiple-choice",
+  "name": "Multiple Choice",
+  "kind": "hand-rolled",
+  "slotCompatibility": ["any"],
+  "defaultGating": "checklist",
+  "fields": {
+    "Choice-1..4": "Answer option text.",
+    "Correct-Answer": "1-4, index of the correct Choice-N (1-based, before shuffle)."
+  }
+}

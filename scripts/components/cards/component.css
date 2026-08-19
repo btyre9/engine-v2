@@ -1,0 +1,211 @@
+/* cards component — scoped under .cmp-cards. Ported from
+   engine/scripts/templates/card-explore.html's .tile* styles (inline <style>),
+   classes renamed .tile -> .cmp-cards .cc-tile (and children cc-*-prefixed). */
+
+.cmp-cards {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.cmp-cards .cc-tile-row {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.cmp-cards .cc-tile {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    flex-grow 0.6s cubic-bezier(0, 0, 0.2, 1),
+    opacity 0.55s ease,
+    transform 0.55s ease,
+    filter 0.4s ease;
+}
+.cmp-cards .cc-tile.is-visible { opacity: 1; transform: none; }
+.cmp-cards .cc-tile-row:hover .cc-tile { flex-grow: 0.85; }
+.cmp-cards .cc-tile-row:hover .cc-tile:hover,
+.cmp-cards .cc-tile.is-active { flex-grow: 1.3; }
+
+.cmp-cards .cc-tile-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 1.2s cubic-bezier(0, 0, 0.2, 1);
+}
+.cmp-cards .cc-tile:hover .cc-tile-poster,
+.cmp-cards .cc-tile.is-active .cc-tile-poster { transform: scale(1.05); }
+
+.cmp-cards .cc-tile-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.cmp-cards .cc-tile.is-active .cc-tile-dim { opacity: 1; }
+
+.cmp-cards .cc-tile::before,
+.cmp-cards .cc-tile::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.cmp-cards .cc-tile::before {
+  top: 0;
+  height: 38%;
+  background: linear-gradient(180deg, rgba(0,0,0,0.80) 0%, rgba(0,0,0,0.60) 30%, rgba(0,0,0,0.28) 65%, rgba(0,0,0,0) 100%);
+}
+.cmp-cards .cc-tile::after {
+  bottom: 0;
+  height: 62%;
+  background: linear-gradient(0deg, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.78) 22%, rgba(0,0,0,0.52) 48%, rgba(0,0,0,0.20) 78%, rgba(0,0,0,0) 100%);
+}
+
+.cmp-cards .cc-tile-signature {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.cmp-cards .cc-tile-signature__mark {
+  font-size: 14px;
+  font-weight: var(--pds-font-weight-bold);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #fff;
+  opacity: 0.8;
+}
+.cmp-cards .cc-tile-signature__divider {
+  width: 28px;
+  height: 2px;
+  background: var(--pds-accent);
+  margin-left: 14px;
+  align-self: center;
+}
+
+.cmp-cards .cc-tile-content {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 36px;
+  z-index: 13;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: #fff;
+  pointer-events: none;
+}
+.cmp-cards .cc-tile-title {
+  font-size: 38px;
+  font-weight: var(--pds-font-weight-bold);
+  line-height: 1.08;
+  margin: 0;
+  color: #fff;
+}
+.cmp-cards .cc-tile-bullets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.55s cubic-bezier(0, 0, 0.2, 1), opacity 0.35s ease;
+}
+.cmp-cards .cc-tile.is-active .cc-tile-bullets {
+  max-height: 420px;
+  opacity: 1;
+}
+.cmp-cards .cc-tile-bullets li {
+  display: flex;
+  gap: 10px;
+  font-size: var(--pds-font-size-md);
+  line-height: 1.45;
+  color: rgba(255,255,255,0.88);
+}
+.cmp-cards .cc-tile-bullets li::before {
+  content: '';
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pds-accent);
+  margin-top: 9px;
+}
+
+.cmp-cards .cc-tile-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.cmp-cards .cc-tile:hover:not(.is-active) .cc-tile-cta-row {
+  opacity: 1;
+  transform: none;
+}
+.cmp-cards .cc-tile.is-active .cc-tile-cta-row {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.cmp-cards .cc-tile-cta {
+  font-size: var(--pds-font-size-xs);
+  font-weight: var(--pds-font-weight-bold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.cmp-cards .cc-tile-cta__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 50%;
+  color: #fff;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.3s ease;
+}
+.cmp-cards .cc-tile:hover .cc-tile-cta__arrow,
+.cmp-cards .cc-tile.is-active .cc-tile-cta__arrow {
+  background: var(--pds-accent);
+  border-color: var(--pds-accent);
+  transform: translateX(3px);
+}
+
+.cmp-cards .cc-tile.visited .cc-tile-signature__mark::after {
+  content: ' \2713';
+  color: var(--pds-success, #09D087);
+  margin-left: 6px;
+}
+.cmp-cards .cc-tile.visited {
+  box-shadow: inset 0 0 0 1.5px rgba(9, 208, 135, 0.55);
+}

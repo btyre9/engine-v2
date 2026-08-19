@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Porsche WBT Hub</title>
+<style>
+  :root{--bg:#0e0e12;--panel:#17171d;--panel2:#1f1f27;--line:#2c2c36;--txt:#eaeaea;--dim:#9a9aa5;--red:#d5001c;--gold:#c39a6b}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font:15px/1.5 "Porsche Next","Segoe UI",system-ui,sans-serif;min-height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:20px 32px;border-bottom:1px solid var(--line)}
+  header h1{font-size:20px;font-weight:600;letter-spacing:.4px}
+  header .crest{width:10px;height:26px;background:var(--red);border-radius:2px}
+  header .spacer{flex:1}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:9px 16px;border-radius:8px;font-size:14px}
+  button.primary{background:var(--red);border-color:var(--red);font-weight:600}
+  button.ghost{background:transparent}
+  button:hover{filter:brightness(1.15)}
+  main{max-width:1100px;margin:0 auto;padding:28px 32px 60px}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin:26px 0 12px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;transition:border-color .15s}
+  .card:hover{border-color:var(--gold)}
+  .card .code{font-weight:700;font-size:15px}
+  .card .title{color:var(--dim);font-size:13px;margin-top:2px;min-height:20px}
+  .card .meta{margin-top:8px;font-size:12px;color:var(--dim);display:flex;gap:8px;align-items:center}
+  .dot{width:8px;height:8px;border-radius:50%;background:#555}
+  .dot.on{background:#3ecf6a}
+  .course{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+  .course-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .course-head h3{font-size:16px}
+  .course-head .count{color:var(--dim);font-size:13px}
+  .course-head .grow{flex:1}
+  .empty{color:var(--dim);font-size:14px;padding:8px 0}
+  dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:14px;padding:26px;width:460px;max-width:92vw}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog h3{margin-bottom:16px;font-size:17px}
+  label{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.08em}
+  input,select{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-size:14px}
+  .row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+  .drop{margin-top:14px;border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--dim);font-size:13px}
+  .drop.hot{border-color:var(--gold);color:var(--gold)}
+  .files{font-size:12px;color:var(--dim);margin-top:8px;text-align:left}
+  .steps{list-style:none;margin:10px 0}
+  .steps li{display:flex;align-items:center;gap:10px;padding:7px 4px;font-size:14px;color:var(--dim)}
+  .steps li.active{color:var(--txt)}
+  .steps li.done{color:#3ecf6a}
+  .steps li.err{color:#ff6b6b}
+  .steps .n{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+  .steps li.done .n{border-color:#3ecf6a}
+  .steps li.err .n{border-color:#ff6b6b}
+  #wizLog{background:#0a0a0e;border:1px solid var(--line);border-radius:8px;padding:10px;height:200px;overflow:auto;font:11.5px/1.5 ui-monospace,monospace;white-space:pre-wrap;margin-top:10px;color:#b8b8c2}
+  textarea{width:100%;min-height:80px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-size:13px;font-family:inherit}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .3s;pointer-events:none}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="crest"></div>
+  <h1>Porsche WBT Hub</h1>
+  <div class="spacer"></div>
+  <button class="primary" onclick="openNewModule()">+ New Module</button>
+  <button onclick="openNewCourse()">+ New Course</button>
+  <button class="ghost" onclick="quitHub()">Quit</button>
+</header>
+<main>
+  <h2>Recent modules</h2>
+  <div id="recents" class="cards"></div>
+  <h2>Courses</h2>
+  <div id="courses"></div>
+  <h2 id="unassigned-h" style="display:none">Not in a course</h2>
+  <div id="unassigned" class="cards"></div>
+</main>
+
+<dialog id="dlgCourse">
+  <h3>New Course</h3>
+  <label>Course name</label>
+  <input id="courseName" placeholder="e.g. High-Voltage Safety">
+  <div class="row"><button onclick="dlgCourse.close()">Cancel</button><button class="primary" onclick="createCourse()">Create</button></div>
+</dialog>
+
+<dialog id="dlgModule">
+  <h3>New Module</h3>
+  <label>Course</label>
+  <select id="modCourse"></select>
+  <label>Module code</label>
+  <input id="modCode" placeholder="e.g. CC10 or HV01">
+  <label>Module title</label>
+  <input id="modTitle" placeholder="e.g. Understanding Today's Porsche Customer">
+  <label>Player top-bar title (optional)</label>
+  <input id="modPlayerTitle" placeholder="e.g. Customer Communications - Module 10 - ...">
+  <div class="drop" id="drop">Drop learning materials here (or click to browse)<div class="files" id="fileList"></div></div>
+  <input type="file" id="filePick" multiple style="display:none">
+  <div class="row"><button onclick="dlgModule.close()">Cancel</button><button class="primary" id="btnCreateMod" onclick="createModule()">Create module</button></div>
+</dialog>
+
+<dialog id="dlgWizard" style="width:620px">
+  <h3 id="wizTitle">Module Assembly</h3>
+  <label>AI Direction / module scope (used by the storyboard step)</label>
+  <textarea id="wizScope" placeholder="Describe the module scope, audience, emphasis… (add &quot;mimic CC07&quot; to copy another module's template order)"></textarea>
+  <ol class="steps" id="wizSteps"></ol>
+  <div id="wizLog"></div>
+  <div class="row">
+    <button onclick="wizClose()">Close</button>
+    <button id="wizSkip" onclick="wizSkip()">Skip step</button>
+    <button class="primary" id="wizNext" onclick="wizNext()">Start</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+let state = { courses: [], unassigned: [], recents: [] };
+let pendingFiles = [];
+
+const $ = id => document.getElementById(id);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000); }
+
+function card(m, at){
+  const when = at ? `<span>${new Date(at).toLocaleDateString()} ${new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span>` : '';
+  return `<div class="card" onclick="openModule('${m.folder}')">
+    <div class="code">${m.code}</div>
+    <div class="title">${m.title || m.folder}</div>
+    <div class="meta"><span class="dot ${m.running?'on':''}"></span>${m.running?'dashboard running':'closed'} ${when}
+      <span style="flex:1"></span>
+      <button style="padding:3px 10px;font-size:12px" onclick="event.stopPropagation();wizOpen('${m.folder}')" title="Run the guided assembly pipeline (storyboard → slides → VO → captions → cues → audit)">Assemble</button>
+    </div>
+  </div>`;
+}
+
+async function refresh(){
+  const r = await fetch('/api/state'); state = await r.json();
+  $('recents').innerHTML = state.recents.length ? state.recents.map(m=>card(m,m.at)).join('') : '<div class="empty">Nothing yet — create or open a module.</div>';
+  $('courses').innerHTML = state.courses.length ? state.courses.map(c=>`
+    <div class="course">
+      <div class="course-head"><h3>${c.name}</h3><span class="count">${c.modules.length} module${c.modules.length===1?'':'s'}</span>
+        <div class="grow"></div><button onclick="openNewModule('${c.name.replace(/'/g,"\\'")}')">+ Module</button></div>
+      <div class="cards">${c.modules.map(m=>card(m)).join('') || '<div class="empty">No modules yet.</div>'}</div>
+    </div>`).join('') : '<div class="empty">No courses yet — create one to group your modules.</div>';
+  $('unassigned-h').style.display = state.unassigned.length ? '' : 'none';
+  $('unassigned').innerHTML = state.unassigned.map(m=>card(m)).join('');
+}
+
+async function openModule(folder){
+  toast('Starting dashboard…');
+  const r = await fetch('/api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({folder})});
+  const d = await r.json();
+  if (d.url) { window.open(d.url,'_blank'); refresh(); } else toast(d.error || 'Failed to open');
+}
+
+function openNewCourse(){ $('courseName').value=''; dlgCourse.showModal(); }
+async function createCourse(){
+  const r = await fetch('/api/course',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('courseName').value})});
+  const d = await r.json();
+  if (d.ok){ dlgCourse.close(); toast('Course created'); refresh(); } else toast(d.error);
+}
+
+function openNewModule(courseName){
+  pendingFiles = []; $('fileList').textContent='';
+  $('modCode').value=''; $('modTitle').value=''; $('modPlayerTitle').value='';
+  $('modCourse').innerHTML = '<option value="">— none —</option>' +
+    state.courses.map(c=>`<option ${c.name===courseName?'selected':''}>${c.name}</option>`).join('');
+  dlgModule.showModal();
+}
+
+const drop = $('drop'), pick = $('filePick');
+drop.onclick = ()=>pick.click();
+pick.onchange = ()=>addFiles(pick.files);
+drop.ondragover = e=>{e.preventDefault();drop.classList.add('hot');};
+drop.ondragleave = ()=>drop.classList.remove('hot');
+drop.ondrop = e=>{e.preventDefault();drop.classList.remove('hot');addFiles(e.dataTransfer.files);};
+function addFiles(list){ for(const f of list) pendingFiles.push(f); $('fileList').textContent = pendingFiles.map(f=>f.name).join(', '); }
+
+async function createModule(){
+  const code=$('modCode').value.trim(), title=$('modTitle').value.trim();
+  if(!code||!title) return toast('Code and title are required');
+  const btn=$('btnCreateMod');
+  btn.disabled = true;
+  try {
+    btn.textContent = 'Creating…';
+    const r = await fetch('/api/module',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({course:$('modCourse').value||null,code,title,playerTitle:$('modPlayerTitle').value.trim()||null})});
+    const d = await r.json();
+    if(!d.ok) return toast(d.error);
+    // upload materials one by one; a failed/oversized file never blocks the rest
+    let uploaded=0, failed=[];
+    for(const f of pendingFiles){
+      btn.textContent = `Uploading ${uploaded+failed.length+1}/${pendingFiles.length}…`;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(()=>ctrl.abort(), 120000);   // 2 min per file
+        const ur = await fetch(`/api/materials?folder=${encodeURIComponent(d.folder)}&name=${encodeURIComponent(f.name)}`,
+          {method:'POST',body:f,signal:ctrl.signal});
+        clearTimeout(timer);
+        const ud = await ur.json().catch(()=>({}));
+        if (ur.ok && ud.ok) uploaded++; else failed.push(f.name + (ud.error?` (${ud.error})`:''));
+      } catch(e){ failed.push(f.name + ' (timed out or failed)'); }
+    }
+    dlgModule.close();
+    toast(`${d.folder} created — ${uploaded} material file(s) uploaded` + (failed.length?`, ${failed.length} FAILED: ${failed.join(', ')}`:''));
+    await refresh();
+    wizOpen(d.folder);   // guided assembly: storyboard → lint → slides → images → VO → captions → cues → audit
+  } catch(e){
+    toast('Create failed: ' + e.message);
+  } finally {
+    btn.disabled=false; btn.textContent='Create module';
+  }
+}
+
+// ── Module Assembly wizard ──────────────────────────────────────────────────
+const WIZ_STEPS=[
+  {id:'storyboard',   name:'Generate storyboard (AI agent + instructional-designer skill, image-repo reuse)'},
+  {id:'lint',         name:'Lint storyboard (S12 / S11 / image reuse)'},
+  {id:'compile',      name:'Compile slides'},
+  {id:'image-prompts',name:'Compose image prompts for images not found in the repo'},
+  {id:'vo',           name:'Generate voiceover (WellSaid)'},
+  {id:'vtt',          name:'Generate captions'},
+  {id:'cues',         name:'Extract animation cue times + re-bake slides'},
+  {id:'audit',        name:'Final audit'},
+];
+let wiz={folder:null,idx:-1,running:false};
+function wizOpen(folder){
+  wiz={folder,idx:-1,running:false};
+  $('wizTitle').textContent='Module Assembly — '+folder;
+  $('wizLog').textContent='';
+  $('wizScope').value='';
+  $('wizNext').textContent='Start'; $('wizNext').disabled=false; $('wizSkip').disabled=true;
+  $('wizSteps').innerHTML=WIZ_STEPS.map((st,i)=>`<li id="ws${i}"><span class="n">${i+1}</span>${st.name}</li>`).join('');
+  dlgWizard.showModal();
+}
+function wizLog(t){const l=$('wizLog'); l.textContent+=t; l.scrollTop=l.scrollHeight;}
+function wizMark(i,cls){const el=$('ws'+i); if(el){el.className=cls;}}
+function wizClose(){ if(wiz.running && !confirm('A step is still running — close anyway?')) return; dlgWizard.close(); refresh(); }
+function wizSkip(){ if(wiz.running) return; wizMark(wiz.idx,'done'); wizAdvance(); }
+function wizAdvance(){
+  wiz.idx++;
+  if(wiz.idx>=WIZ_STEPS.length){ $('wizNext').textContent='All done — open dashboard'; $('wizNext').onclick=()=>{dlgWizard.close(); openModule(wiz.folder);}; $('wizSkip').disabled=true; return; }
+  wizMark(wiz.idx,'active');
+  $('wizNext').textContent='Run: '+WIZ_STEPS[wiz.idx].id; $('wizNext').disabled=false; $('wizSkip').disabled=false;
+}
+async function wizNext(){
+  if(wiz.idx===-1){ wizAdvance(); return; }   // Start arms step 1; you choose Run or Skip
+  const st=WIZ_STEPS[wiz.idx];
+  wiz.running=true; $('wizNext').disabled=true; $('wizSkip').disabled=true;
+  wizLog(`\n════ ${st.name} ════\n`);
+  if(st.id==='storyboard') wizLog('(Requires your Claude agent to be running — it rewrites storyboard/course.md. This can take several minutes.)\n');
+  let errored=false;
+  try{
+    const res=await fetch('/api/pipeline',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({folder:wiz.folder,step:st.id,scope:$('wizScope').value})});
+    if(!res.ok){ const d=await res.json().catch(()=>({})); throw new Error(d.error||('HTTP '+res.status)); }
+    const reader=res.body.getReader(); const dec=new TextDecoder();
+    let buf='';
+    while(true){ const{done,value}=await reader.read(); if(done)break; const t=dec.decode(value); buf+=t; wizLog(t); }
+    if(/\[ERR\]|\[ERROR\]|exit [1-9]/.test(buf)) errored=true;
+  }catch(e){ wizLog('\n[ERROR] '+e.message+'\n'); errored=true; }
+  wiz.running=false;
+  if(errored){
+    wizMark(wiz.idx,'err');
+    $('wizNext').textContent='Retry: '+st.id; $('wizNext').disabled=false; $('wizSkip').disabled=false;
+    wizLog('\nStep reported problems — fix and Retry, or Skip to continue.\n');
+  } else {
+    wizMark(wiz.idx,'done');
+    wizAdvance();
+  }
+}
+
+async function quitHub(){
+  if(!confirm('Stop the Hub and all running module dashboards?')) return;
+  await fetch('/api/quit',{method:'POST'});
+  document.body.innerHTML='<main style="padding:60px 32px;color:#9a9aa5">Hub stopped. You can close this tab.</main>';
+}
+
+refresh(); setInterval(refresh, 8000);
+</script>
+</body>
+</html>

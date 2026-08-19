@@ -1,0 +1,247 @@
+/* video-stage component — scoped under .cmp-video-stage. Ported from
+   engine/scripts/templates/video-scenario.html's inline <style>. */
+
+.cmp-video-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+/* ── Video area ───────────────────────────────────────────────────────── */
+.vs-area {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  overflow: hidden;
+}
+
+.vs-video { width: 100%; height: 100%; object-fit: contain; display: none; background: #000; }
+.vs-video.is-active { display: block; }
+.vs-video::cue { background: rgba(0,0,0,0.78); color: #fff; font-size: 0.85em; line-height: 1.35; }
+
+/* Placeholder — shown until a Video-File is authored */
+.vs-placeholder {
+  position: absolute; inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255,255,255,0.015) 0px,
+      rgba(255,255,255,0.015) 1px,
+      transparent 1px,
+      transparent 24px
+    ),
+    #0A0A0C;
+}
+.vs-placeholder.is-hidden { display: none; }
+.vs-placeholder-icon {
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.18);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 32px;
+  color: rgba(255,255,255,0.35);
+}
+.vs-placeholder-label {
+  font-size: var(--pds-font-size-sm);
+  font-weight: var(--pds-font-weight-bold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.25);
+}
+.vs-placeholder-filename {
+  font-size: var(--pds-font-size-xs);
+  color: rgba(255,255,255,0.18);
+  font-family: monospace;
+  letter-spacing: 0.04em;
+}
+
+/* ── Start CTA — the "do this now" affordance over a paused video ───────── */
+.vs-cta {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 18px;
+  background: rgba(10,10,12,0.18);
+  cursor: pointer; z-index: 12;
+  transition: opacity 0.25s ease;
+}
+.vs-cta.is-hidden { opacity: 0; pointer-events: none; }
+/* Locked while the slide's intro narration is still playing. */
+.vs-cta.is-locked { cursor: default; }
+.vs-cta.is-locked .vs-cta-btn { background: rgba(255,255,255,0.14); box-shadow: none; }
+.vs-cta.is-locked:hover .vs-cta-btn { background: rgba(255,255,255,0.14); transform: none; }
+.vs-cta-btn {
+  width: 104px; height: 104px;
+  border-radius: 50%;
+  background: rgba(213,0,28,0.92);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.vs-cta:not(.is-locked):hover .vs-cta-btn,
+.vs-cta:not(.is-locked):focus-visible .vs-cta-btn { background: var(--pds-accent); transform: scale(1.06); }
+.vs-cta-icon { font-size: 40px; line-height: 1; color: #fff; margin-left: 6px; }
+.vs-cta-label {
+  font-size: var(--pds-font-size-sm);
+  font-weight: var(--pds-font-weight-semibold);
+  letter-spacing: 0.02em; color: #fff;
+  text-shadow: 0 2px 12px rgba(0,0,0,0.65);
+}
+
+/* ── MC overlay — pause-point question ───────────────────────────────────── */
+.vs-mc-overlay {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.78);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.vs-mc-overlay.is-visible { opacity: 1; pointer-events: auto; }
+
+.vs-mc-card {
+  width: 920px;
+  max-width: 90%;
+  background: #1e2128;
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 20px;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.65);
+  overflow: hidden;
+  transform: translateY(20px) scale(0.97);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vs-mc-overlay.is-visible .vs-mc-card { transform: none; }
+
+.vs-mc-header { background: var(--pds-accent); padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+.vs-mc-title { margin: 0; font-size: var(--pds-font-size-md); font-weight: var(--pds-font-weight-bold); color: #fff; letter-spacing: 0.01em; }
+.vs-mc-counter { font-size: var(--pds-font-size-xs); color: rgba(255,255,255,0.85); letter-spacing: 0.06em; }
+
+.vs-mc-body { padding: 28px 32px 24px; }
+.vs-mc-question { margin: 0 0 22px 0; font-size: var(--pds-font-size-md); line-height: 1.5; color: var(--pds-text-primary); }
+
+.vs-mc-choices { display: flex; flex-direction: column; gap: 10px; }
+.vs-mc-choice {
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 20px;
+  background: rgba(255,255,255,0.04);
+  border: 1.5px solid rgba(255,255,255,0.10);
+  border-radius: 10px;
+  cursor: pointer; user-select: none;
+  transition: border-color 0.18s, background 0.18s;
+}
+.vs-mc-choice:hover:not(.is-locked) { border-color: rgba(255,255,255,0.28); background: rgba(255,255,255,0.07); }
+.vs-mc-choice.is-selected  { border-color: rgba(255,255,255,0.50); background: rgba(255,255,255,0.08); }
+.vs-mc-choice.is-correct   { border-color: rgba(9,208,135,0.65);  background: rgba(9,208,135,0.08); }
+.vs-mc-choice.is-incorrect { border-color: rgba(252,64,64,0.55); background: rgba(252,64,64,0.07); }
+.vs-mc-choice.is-locked    { cursor: default; }
+
+.vs-mc-choice__letter {
+  flex-shrink: 0;
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.18);
+  background: rgba(255,255,255,0.05);
+  display: flex; align-items: center; justify-content: center;
+  font-size: var(--pds-font-size-sm);
+  font-weight: var(--pds-font-weight-bold);
+  color: var(--pds-text-muted);
+}
+.vs-mc-choice.is-correct   .vs-mc-choice__letter { border-color: rgba(9,208,135,0.65); background: rgba(9,208,135,0.18); color: var(--pds-success, #09D087); }
+.vs-mc-choice.is-incorrect .vs-mc-choice__letter { border-color: rgba(252,64,64,0.55); background: rgba(252,64,64,0.16); color: var(--pds-error, #FC4040); }
+
+.vs-mc-choice__text { font-size: var(--pds-font-size-sm); font-weight: var(--pds-font-weight-semibold); color: var(--pds-text-secondary); line-height: 1.3; }
+
+.vs-mc-feedback { margin-top: 16px; font-size: var(--pds-font-size-sm); line-height: 1.5; }
+.vs-mc-feedback.is-correct { color: var(--pds-success, #09D087); }
+.vs-mc-feedback.is-incorrect { color: var(--pds-error, #FC4040); }
+
+.vs-mc-footer { padding: 0 32px 24px; display: flex; justify-content: flex-end; }
+
+.vs-mc-submit {
+  padding: 12px 36px;
+  background: var(--pds-accent);
+  border: none;
+  border-radius: 8px;
+  font-family: var(--pds-font-family);
+  font-size: var(--pds-font-size-sm);
+  font-weight: var(--pds-font-weight-bold);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.32;
+  pointer-events: none;
+  transition: background 0.2s, opacity 0.2s;
+}
+.vs-mc-submit.is-ready { opacity: 1; pointer-events: auto; }
+.vs-mc-submit.is-ready:hover { background: #b8001a; }
+
+/* Continue reads as the player's Next button: same size, colour and chevron,
+   so "move on" looks the same wherever the learner meets it. */
+.vs-mc-continue {
+  display: inline-flex;
+  align-items: center; justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  background: #d5001c;
+  border: none;
+  border-radius: 4px;
+  font-family: 'Porsche Next TT', Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.vs-mc-continue:hover { background: #b0001a; }
+.vs-mc-continue svg { width: 18px; height: 18px; fill: #fff; flex-shrink: 0; }
+
+/* ── Controls bar ─────────────────────────────────────────────────────── */
+.vs-controls {
+  flex-shrink: 0;
+  height: 64px;
+  background: #0D0D0F;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  display: flex;
+  align-items: center;
+  padding: 0 80px;
+  gap: 20px;
+}
+.vs-play-btn {
+  flex-shrink: 0;
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.20);
+  background: rgba(255,255,255,0.05);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--pds-text-muted);
+  transition: border-color 0.2s, color 0.2s;
+}
+.vs-play-btn:hover { border-color: var(--pds-accent); color: var(--pds-text-primary); }
+.vs-progress {
+  flex: 1;
+  height: 4px;
+  background: rgba(255,255,255,0.12);
+  border-radius: 2px;
+  position: relative;
+}
+.vs-progress-fill { height: 100%; width: 0%; background: var(--pds-accent); border-radius: 2px; transition: width 0.1s linear; }
+.vs-time {
+  flex-shrink: 0;
+  font-size: var(--pds-font-size-xs);
+  color: var(--pds-text-muted);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,17 @@
+{
+  "id": "video-stage",
+  "name": "Video Stage",
+  "kind": "hand-rolled",
+  "slotCompatibility": ["any"],
+  "defaultGating": "checklist",
+  "fields": {
+    "Video-File": "Filename in course/assets/video/. If absent, renders a 'Video Coming Soon' placeholder instead of failing the build.",
+    "Caption-File": "Optional. Filename in course/assets/video/ for a WebVTT caption track (<track kind=captions default>).",
+    "Pause-Question-1..8": "Optional. Question text — stop at first gap. Each shown in an overlay card that pauses the clip.",
+    "Pause-Choice-N-A..D": "Up to 4 answer choices for pause question N.",
+    "Pause-Correct-N": "Optional, default 'A'.",
+    "Pause-Feedback-Correct-N": "Optional text shown after a correct answer.",
+    "Pause-Feedback-Incorrect-N": "Optional text shown after an incorrect answer.",
+    "Pause-At-N": "Optional. Seconds into the clip to pause and ask; if absent, asks when the clip ends."
+  }
+}

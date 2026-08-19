@@ -1,0 +1,12 @@
+{
+  "id": "drag-match",
+  "name": "Drag to Match",
+  "kind": "hand-rolled",
+  "slotCompatibility": ["any"],
+  "defaultGating": "checklist",
+  "fields": {
+    "Match-Col-Left": "Left column header (optional, default 'Term')",
+    "Match-Col-Right": "Right column header (optional, default 'Match')",
+    "Match-1..12": "Pipe-separated 'left term | right definition' pairs, stop at first gap"
+  }
+}
