@@ -1,5 +1,11 @@
 # New Module Workflow
 
+> [!IMPORTANT]
+> **The compile step in engine-v2 is `npm run compile`**, not
+> `npm run generate-slides`, and slides are authored as `Layout-ID` +
+> `Slot-N-Component` rather than a single `Template-ID`. The rest of this
+> workflow is unchanged. See **[LAYOUT-COMPONENT-REFERENCE.md](LAYOUT-COMPONENT-REFERENCE.md)**.
+
 > **When to open this doc:** You're starting a new training module (CC09, CC10, etc.).
 > **It answers:** The exact step-by-step process from "I have learning material" to "I have a SCORM zip ready to upload."
 > **For the storyboard authoring step specifically:** see [STORYBOARD-AUTHORING-KIT.md](STORYBOARD-AUTHORING-KIT.md) — a focused, self-contained reference that pulls together everything you need to write `course.md` without jumping between files.

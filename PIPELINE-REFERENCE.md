@@ -1,5 +1,12 @@
 # Pipeline Reference
 
+> [!IMPORTANT]
+> **The compile step in engine-v2 is `npm run compile`** (`scripts/compile.js`),
+> not `npm run generate-slides`. Everything else in the pipeline — import, VO,
+> VTT, cue extraction, sync, package — is unchanged. `generate-slides.js` still
+> ships and still compiles v1 `Template-ID` slides; it knows nothing about
+> layouts or slots. See **[LAYOUT-COMPONENT-REFERENCE.md](LAYOUT-COMPONENT-REFERENCE.md)**.
+
 > For the complete rule set covering storyboard, audio, interaction locks, templates, and delivery standards, see **`COURSE-RULES.md`**.
 
 ---

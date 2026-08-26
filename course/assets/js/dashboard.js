@@ -3565,3 +3565,87 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+/* ===========================================================================
+ * Expanded preview (see #btn-stage-expand in dashboard.html).
+ *
+ * .stage is a fixed-height flex column — preview frame, scrubber, control bar,
+ * Layout & Component picker, My Notes. The frame is flex:1, so it gets what is
+ * left AFTER the panels below it take their heights, and the player then scales
+ * a 1920x920 slide into that remainder. On a laptop with a component that has
+ * several fields, the remainder was a few hundred pixels and the slide was
+ * unreadable.
+ *
+ * Expanding lifts the stage over the workspace and hides the two tool panels,
+ * so the frame gets the whole window. The control bar deliberately stays — the
+ * point is to work on the slide at a usable size, which means reaching Next,
+ * Update Slide and the slide selector while expanded.
+ *
+ * Self-contained: it needs nothing from the main closure, so it hangs off the
+ * end of the file like the My Notes / Assistant inits above.
+ * ======================================================================== */
+(function initStageExpand() {
+  function init() {
+    const stage = document.getElementById('preview-drawer');
+    const btn = document.getElementById('btn-stage-expand');
+    if (!stage || !btn) return;
+
+    const label = btn.querySelector('.btn-label');
+    let expanded = false;
+
+    function apply() {
+      stage.classList.toggle('is-expanded', expanded);
+      btn.classList.toggle('is-active', expanded);
+      btn.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+      if (label) label.textContent = expanded ? 'Collapse' : 'Expand';
+      btn.title = expanded
+        ? 'Back to the normal layout (Esc)'
+        : 'Expand the preview to fill the window - Esc or click again to go back';
+      // The iframe's own resize listener rescales the slide when its box
+      // changes, but the player shell reads the size once on load, so nudge
+      // anything listening on the parent window too.
+      window.dispatchEvent(new Event('resize'));
+    }
+
+    btn.addEventListener('click', () => { expanded = !expanded; apply(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && expanded) { expanded = false; apply(); }
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+/* ===========================================================================
+ * Slide tab header state (see #tab-slide in dashboard.html).
+ *
+ * The tools in that tab are all per-slide and dashboard.js enables them off the
+ * preview selection already; this only keeps the tab honest about WHICH slide
+ * you are editing, since the selector itself lives down in the stage control
+ * bar where the panel cannot show it. Reads the selector on change and when the
+ * tab is opened - no state of its own.
+ * ======================================================================== */
+(function initSlidePanelHeader() {
+  function init() {
+    const sel = document.getElementById('preview-slide-selector');
+    const label = document.getElementById('slide-panel-current');
+    const empty = document.getElementById('slide-panel-empty');
+    const tabBtn = document.getElementById('tab-btn-slide');
+    if (!sel || !label) return;
+
+    function sync() {
+      const id = sel.value || '';
+      label.textContent = id || 'none selected';
+      label.classList.toggle('is-none', !id);
+      if (empty) empty.hidden = !!id;
+    }
+
+    sel.addEventListener('change', sync);
+    if (tabBtn) tabBtn.addEventListener('click', sync);
+    sync();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

@@ -1,5 +1,14 @@
 # Porsche WBT Slide Template Reference
 
+> [!IMPORTANT]
+> **This documents the v1 template system.** engine-v2 compiles only five
+> `Template-ID` slide types — `hero-title`, `learning-objectives`,
+> `knowledge-check`, `final-quiz`, `quiz-score`. Every other template listed
+> below has no equivalent `Template-ID` in engine-v2; author those slides as a
+> `Layout-ID` plus `Slot-N-Component` declarations instead. See **[LAYOUT-COMPONENT-REFERENCE.md](LAYOUT-COMPONENT-REFERENCE.md)** for the
+> layouts, components and their fields. This file remains the reference for
+> modules still compiled with `npm run generate-slides`.
+
 > **When to open this doc:** You're choosing a template for a new slide, or building/editing a template HTML file in `scripts/templates/`.
 > **It answers:** Every template name, the fields each one accepts, design patterns baked in, and stable-vs-emerging status.
 > **Does NOT cover:** How to write storyboard content for those fields (see [STORYBOARD-AUTHORING-KIT.md](STORYBOARD-AUTHORING-KIT.md)) or workflow/QA discipline (see [COURSE-RULES.md](COURSE-RULES.md)).

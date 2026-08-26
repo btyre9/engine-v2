@@ -1,4 +1,15 @@
 # Storyboard Author Prompt
+
+> [!IMPORTANT]
+> **Do not use this prompt as-is for an engine-v2 module.** It instructs the
+> author to pick a `Template-ID` from the v1 template set, which produces a
+> storyboard whose slides cannot compile — `compile.js` accepts only
+> `hero-title`, `learning-objectives`, `knowledge-check`, `final-quiz` and
+> `quiz-score` as `Template-ID` values. Everything else must be authored as a
+> `Layout-ID` plus `Slot-N-Component` declarations, using the vocabulary in **[LAYOUT-COMPONENT-REFERENCE.md](LAYOUT-COMPONENT-REFERENCE.md)**.
+> Run `npm run lint-storyboard` on the result — its TYPE and SLOT rules catch
+> exactly this class of mistake.
+
 ### For use as Claude Project Instructions or pasted at the start of a new Claude Chat session
 
 > **When to open this doc:** You're writing or editing `storyboard/course.md`.

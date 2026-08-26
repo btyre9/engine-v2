@@ -1,5 +1,11 @@
 # Course: [Module Title Here]
 
+> [!IMPORTANT]
+> **The slide blocks below use v1 `Template-ID` values.** For an engine-v2 module,
+> keep the field formatting and VO conventions and swap the slide type for a
+> `Layout-ID` + `Slot-N-Component` pair — see
+> **[../LAYOUT-COMPONENT-REFERENCE.md](../LAYOUT-COMPONENT-REFERENCE.md)**.
+
 Module ID: XX01  |  Version: 1.0  |  Status: Draft
 Series: [Training Series Name] — Module [N] of [Total]
 Prerequisite: [Previous module ID or "None"]

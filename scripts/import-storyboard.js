@@ -32,6 +32,7 @@
  *   Voiceover-CLICK-<Label>      — plays when a card / hotspot is clicked
  *   Voiceover-TAB-<Label>        — plays when a tab / accordion is revealed
  *   Voiceover-STEP-<N>           — plays at step N in a sequence
+ *   Voiceover-SUMMARY            — plays after an interaction resolves
  *
  * Generated VO file name pattern (hyphen convention, no course code):
  *   <SlideID>-<TriggerType>[-<Label>].mp3
@@ -50,14 +51,14 @@ const { generateVo }   = require('./generate-vo');
 // Constants
 // ---------------------------------------------------------------------------
 
-const VALID_TRIGGERS = new Set(['INTRO', 'CLICK', 'TAB', 'STEP']);
+const VALID_TRIGGERS = new Set(['INTRO', 'CLICK', 'TAB', 'STEP', 'SUMMARY']);
 
 const SLIDE_HEADING_RE = /^(?:#{1,2}\s*)?(slide|screen|scene)\s*[-_ ]*\d+/i;
 
 const KV_RE = /^([^:]+):\s*(.*)$/;
 
 const PREFERRED_KEY_ORDER = [
-  'Slide-ID', 'Template-ID', 'Slide-Title', 'Audio-VO', 'Voiceover',
+  'Slide-ID', 'Template-ID', 'Layout-ID', 'Slide-Title', 'Audio-VO', 'Voiceover',
   'Caption-Text', 'On-Screen-Text', 'Image', 'Video',
   'Animation-Intro', 'Interaction-Type',
   'Question', 'Correct-Answer', 'Quiz-Group', 'Review-Slide',
@@ -89,6 +90,8 @@ function canonicalKey(raw) {
     slideid:           'Slide-ID',
     templateid:        'Template-ID',
     template:          'Template-ID',
+    layoutid:          'Layout-ID',
+    layout:            'Layout-ID',
     slidetitle:        'Slide-Title',
     title:             'Slide-Title',
     audiovo:           'Audio-VO',
@@ -128,6 +131,16 @@ function canonicalKey(raw) {
           : `Voiceover-${triggerType}`;
       }
     }
+  }
+
+  // Slot-N-<Field> — the layout+component authoring keys (Slot-1-Component,
+  // Slot-1-Item-Order, Slot-2-Item-Body-Listen …). A doc that writes
+  // "Slot 1 Component" or "slot1component" must land on the exact spelling
+  // compile.js reads, or the field is silently dropped.
+  const slotMatch = compact.match(/^slot(\d+)(.+)$/);
+  if (slotMatch) {
+    const rest = raw.trim().replace(/^[Ss]lot[\s_-]*\d+[\s_-]*/, '');
+    return `Slot-${slotMatch[1]}-` + rest.replace(/\s+/g, '-');
   }
 
   const choiceMatch    = compact.match(/^choice(\d+)$/);
@@ -288,7 +301,11 @@ function parseLines(lines) {
 
   slides.forEach((slide, idx) => {
     slide['Slide-ID']    = slide['Slide-ID']    || `1S${String(idx + 1).padStart(2, '0')}`;
-    slide['Template-ID'] = slide['Template-ID'] || 'content-standard';
+    // No default slide type. 'content-standard' used to be stamped here, but no
+    // such template has ever existed — it produced a course.md whose every
+    // un-typed slide failed to compile with a confusing "not found" error. A
+    // slide must declare Template-ID (one of the 5 fixed types) or Layout-ID;
+    // lint-storyboard's TYPE rule reports the ones that declare neither.
     slide['Slide-Title'] = slide['Slide-Title'] || slide.section_heading || `Slide ${idx + 1}`;
   });
 
@@ -305,7 +322,7 @@ function buildFileName(slideId, triggerType, label) {
 
 function extractVoSegments(slide) {
   const slideId     = slide['Slide-ID'] || 'UNKNOWN';
-  const triggerOrder = { INTRO: 0, CLICK: 1, TAB: 2, STEP: 3 };
+  const triggerOrder = { INTRO: 0, CLICK: 1, TAB: 2, STEP: 3, SUMMARY: 4 };
   const segments = [];
 
   for (const [key, value] of Object.entries(slide)) {
@@ -351,7 +368,7 @@ function orderSlideKeys(slide) {
   const all     = Object.keys(slide).filter((k) => k !== 'section_heading');
   const ordered = PREFERRED_KEY_ORDER.filter((k) => all.includes(k));
 
-  const triggerOrder = { INTRO: 0, CLICK: 1, TAB: 2, STEP: 3 };
+  const triggerOrder = { INTRO: 0, CLICK: 1, TAB: 2, STEP: 3, SUMMARY: 4 };
   const voKeys = all
     .filter((k) => k.startsWith('Voiceover-'))
     .sort((a, b) => {

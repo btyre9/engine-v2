@@ -1,23 +1,35 @@
 node_modules/
 output/
-storyboard/course.md
+# storyboard/course.md, course/assets/audio/vo/ and course/assets/captions/ are
+# deliberately tracked. Narration cannot be rebuilt without the paid WellSaid API
+# and captions are regenerated from it, so ignoring them leaves the content on a
+# single laptop and a fresh clone compiles a silent, uncaptioned module.
+# Do not re-add them. Only generated manifests and build products below stay
+# ignored. (engine-v2's initial commit re-added all three; that reverted
+# engine's 9513f8d and cost this repo the two shared quiz clips,
+# Congratulations.mp3 and FailResponse.mp3, which never got committed.)
 storyboard/vo_manifest.csv
 course/data/tts_script.csv
-course/data/course.data.json
-course/slides/
-course/assets/audio/vo/*.mp3
-course/assets/captions/*.vtt
 .env
 *.zip
+
+# Compiler output. course/slides/ and course.data.json are written by
+# scripts/compile.js from storyboard/course.md; the engine repo itself holds no
+# module content, so the only copies here are scratch from test compiles.
+course/data/course.data.json
+course/slides/
 
 # Build artifacts of the layout+component compiler (scripts/compile.js) —
 # regenerated from scripts/components/*/component.{js,css} on every compile,
 # same reasoning as output/: derived, not source.
 course/assets/components/
 
-# Per-module H5P content packages (.h5p files + their extracted folders) —
-# module-owned authored content, same as storyboard/course.md above, not
-# part of the shared engine template.
+# Per-module H5P content packages (.h5p files + their extracted folders). The
+# shared engine ships no authored H5P content, so nothing here is a source
+# file. NOTE: a .h5p package is authored content that cannot be regenerated —
+# inside a *module* repo it must be tracked, the same as narration above.
+# new-module.js does not stamp this rule into module .gitignores; keep it that
+# way.
 course/assets/h5p/
 
 # macOS junk

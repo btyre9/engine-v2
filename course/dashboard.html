@@ -84,6 +84,7 @@
             <option value="">Select compiled slide…</option>
           </select>
           <button class="btn btn-secondary btn-xs" id="btn-preview-mode" title="Toggle Slide / Player Shell Mode" disabled><i class="pi pi-document"></i><span class="btn-label">Slide Mode</span></button>
+          <button class="btn btn-secondary btn-xs" id="btn-stage-expand" title="Expand the preview to fill the window - Esc or click again to go back"><i class="pi pi-screen"></i><span class="btn-label">Expand</span></button>
           <!-- Score-slide result fakes. Hidden unless the selected slide is the
                final-quiz score slide; see updateScoreTestButtons() in dashboard.js. -->
           <span class="stage-controls-sep" id="score-test-sep" hidden></span>
@@ -93,61 +94,9 @@
         </div>
         <div class="stage-controls-right">
           <button class="btn btn-secondary btn-xs" id="btn-preview-edit" title="Locate in Storyboard Editor" disabled><i class="pi pi-edit"></i><span class="btn-label">Focus Editor</span></button>
-          <button class="btn btn-secondary btn-xs" id="btn-set-image" title="Paste (⌘V), drop, or click to pick an image — converts to WebP and assigns it to this slide" disabled><i class="pi pi-image"></i><span class="btn-label">Set Image</span></button>
-          <input type="file" id="slide-image-uploader" accept="image/png,image/jpeg,image/webp" hidden>
-          <button class="btn btn-secondary btn-xs" id="btn-img-adjust" title="Position, scale, matte/haze, color overlay & vignette — all in one tool. Saves to the storyboard"><i class="pi pi-adjust"></i><span class="btn-label">Adjust Image</span></button>
-          <button class="btn btn-secondary btn-xs" id="btn-hotspot-drag" title="Hotspot slides only: drag markers (callout + line follow) to reposition them so callouts don't block the image. Saves marker positions to the storyboard."><i class="pi pi-adjust"></i><span class="btn-label">Drag Markers</span></button>
-          <span class="stage-controls-sep"></span>
-          <button class="btn btn-secondary btn-xs" id="btn-update-slide" title="Recompile just this slide's HTML — fast, no audio regeneration" aria-disabled="true"><i class="pi pi-refresh"></i><span class="btn-label">Update Slide</span></button>
-          <button class="btn btn-secondary btn-xs" id="btn-update-slide-voice" title="Regenerate this slide's audio + captions + cues, then recompile (hits the TTS API — use when narration changed)" aria-disabled="true"><i class="pi pi-microphone"></i><span class="btn-label">+ Voice</span></button>
-          <label class="auto-compile-toggle" title="Auto-compile after saving the storyboard">
-            <input type="checkbox" id="chk-auto-compile">
-            <span class="toggle-label">Auto-Compile</span>
-          </label>
         </div>
       </div>
 
-      <!-- Layout & Component picker — the "drop in a component" tool. Pick
-           the selected slide's slide type (5 fixed types or 8 new layouts),
-           then for a new-layout slide, pick which component fills its one
-           flexible slot and fill in that component's fields. Writes
-           Layout-ID/Template-ID/Slot-1-* fields into the storyboard, same
-           save+recompile path as Adjust Image / Drag Markers. -->
-      <div class="layout-picker-box" id="layout-picker-box">
-        <div class="layout-picker-head">
-          <span class="layout-picker-title">Layout &amp; Component</span>
-        </div>
-        <div class="layout-picker-body">
-          <label class="layout-picker-label" for="layout-picker-type">Slide Type</label>
-          <select class="layout-picker-select" id="layout-picker-type" disabled>
-            <option value="">Select a slide…</option>
-          </select>
-
-          <div id="layout-picker-component-row" hidden>
-            <label class="layout-picker-label" for="layout-picker-component">Component</label>
-            <select class="layout-picker-select" id="layout-picker-component"></select>
-          </div>
-
-          <div id="layout-picker-fields"></div>
-
-          <div class="layout-picker-actions">
-            <span class="layout-picker-status" id="layout-picker-status"></span>
-            <button class="btn btn-primary btn-xs" id="btn-layout-picker-apply" disabled>Apply</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Per-slide personal notes — what updates YOU need to make for the selected
-           slide. Stored per Slide-ID in review/slide-notes.json (separate from the
-           storyboard's authoring Notes: field). Auto-saves as you type. -->
-      <div class="slide-notes" id="slide-notes-box">
-        <div class="slide-notes-head">
-          <span class="slide-notes-title">My Notes<span class="slide-notes-slide" id="slide-notes-slide"></span><span class="slide-notes-badge" id="slide-notes-badge" hidden></span></span>
-          <span class="slide-notes-status" id="slide-notes-status"></span>
-        </div>
-        <textarea class="slide-notes-textarea" id="slide-notes-textarea" spellcheck="true"
-          placeholder="Select a slide, then jot the updates you need to make here — saved automatically, per slide." disabled></textarea>
-      </div>
     </section>
 
     <!-- Resize handle between stage and side panel -->
@@ -157,6 +106,7 @@
     <aside class="sidepanel" id="sidepanel" aria-label="Editor and pipeline">
       <div class="tabbar" role="tablist">
         <button class="tab active" id="tab-btn-storyboard" data-tab="storyboard" role="tab" aria-selected="true">Storyboard</button>
+        <button class="tab" id="tab-btn-slide" data-tab="slide" role="tab" aria-selected="false">Slide</button>
         <button class="tab" id="tab-btn-animations" data-tab="animations" role="tab" aria-selected="false">Animations</button>
         <button class="tab" id="tab-btn-build" data-tab="build" role="tab" aria-selected="false">Build</button>
         <button class="tab" id="tab-btn-assistant" data-tab="assistant" role="tab" aria-selected="false">Assistant</button>
@@ -188,6 +138,101 @@
             <button class="btn btn-primary btn-xs accent" id="btn-ai-generate"><i class="pi pi-ai-spark"></i><span class="btn-label">Generate Storyboard</span></button>
           </div>
           <p class="prompt-copier-desc">Copy this calibrated prompt into your LLM with your dropped materials to auto-generate a compliant storyboard, or generate inline.</p>
+        </div>
+      </section>
+
+      <!-- Slide tab — everything needed to take one slide from empty to done,
+           in the order you actually do it: pick the layout and component, give
+           it an image, give it narration, recompile, jot what is left to do.
+           These controls used to be spread across the stage control bar and two
+           panels stacked under the preview, which is what squeezed the preview
+           and made the bar wrap to eleven buttons. Moving them here is a pure
+           relocation — every element keeps its id, so dashboard.js binds to
+           them exactly as before. -->
+      <section class="tabpanel" id="tab-slide" data-tab="slide" role="tabpanel">
+        <div class="panel-head">
+          <div class="editor-eyebrow">
+            <span>Slide</span>
+            <span class="slide-panel-current" id="slide-panel-current">none selected</span>
+          </div>
+        </div>
+
+        <div class="slide-panel-body">
+          <p class="slide-panel-empty" id="slide-panel-empty">
+            Pick a slide in the preview bar below the stage to work on it.
+          </p>
+
+          <!-- Layout & Component picker — the "drop in a component" tool. Pick
+               the selected slide's slide type (5 fixed types or 8 new layouts),
+               then for a new-layout slide, pick which component fills its one
+               flexible slot and fill in that component's fields. Writes
+               Layout-ID/Template-ID/Slot-1-* fields into the storyboard, same
+               save+recompile path as Adjust Image / Drag Markers. -->
+          <div class="layout-picker-box" id="layout-picker-box">
+            <div class="layout-picker-head">
+              <span class="layout-picker-title">Layout &amp; Component</span>
+            </div>
+            <div class="layout-picker-body">
+              <label class="layout-picker-label" for="layout-picker-type">Slide Type</label>
+              <select class="layout-picker-select" id="layout-picker-type" disabled>
+                <option value="">Select a slide…</option>
+              </select>
+
+              <div id="layout-picker-component-row" hidden>
+                <label class="layout-picker-label" for="layout-picker-component">Component</label>
+                <select class="layout-picker-select" id="layout-picker-component"></select>
+              </div>
+
+              <div id="layout-picker-fields"></div>
+
+              <div class="layout-picker-actions">
+                <span class="layout-picker-status" id="layout-picker-status"></span>
+                <button class="btn btn-primary btn-xs" id="btn-layout-picker-apply" disabled>Apply</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="slide-panel-section">
+            <div class="slide-panel-section-title">Image</div>
+            <div class="slide-panel-row">
+              <button class="btn btn-secondary btn-xs" id="btn-set-image" title="Paste (⌘V), drop, or click to pick an image — converts to WebP and assigns it to this slide" disabled><i class="pi pi-image"></i><span class="btn-label">Set Image</span></button>
+              <input type="file" id="slide-image-uploader" accept="image/png,image/jpeg,image/webp" hidden>
+              <button class="btn btn-secondary btn-xs" id="btn-img-adjust" title="Position, scale, matte/haze, color overlay & vignette — all in one tool. Saves to the storyboard"><i class="pi pi-adjust"></i><span class="btn-label">Adjust Image</span></button>
+              <button class="btn btn-secondary btn-xs" id="btn-hotspot-drag" title="Hotspot slides only: drag markers (callout + line follow) to reposition them so callouts don't block the image. Saves marker positions to the storyboard."><i class="pi pi-adjust"></i><span class="btn-label">Drag Markers</span></button>
+            </div>
+            <p class="slide-panel-hint">Paste (Ctrl+V) or drop an image straight onto the preview to assign it.</p>
+          </div>
+
+          <div class="slide-panel-section">
+            <div class="slide-panel-section-title">Narration</div>
+            <div class="slide-panel-row">
+              <button class="btn btn-secondary btn-xs" id="btn-update-slide-voice" title="Regenerate this slide's audio + captions + cues, then recompile (hits the TTS API — use when narration changed)" aria-disabled="true"><i class="pi pi-microphone"></i><span class="btn-label">+ Voice</span></button>
+            </div>
+            <p class="slide-panel-hint">Regenerates this slide's audio, captions and cues, then recompiles. Hits the TTS API.</p>
+          </div>
+
+          <div class="slide-panel-section">
+            <div class="slide-panel-section-title">Build</div>
+            <div class="slide-panel-row">
+              <button class="btn btn-secondary btn-xs" id="btn-update-slide" title="Recompile just this slide's HTML — fast, no audio regeneration" aria-disabled="true"><i class="pi pi-refresh"></i><span class="btn-label">Update Slide</span></button>
+              <label class="auto-compile-toggle" title="Auto-compile after saving the storyboard">
+                <input type="checkbox" id="chk-auto-compile">
+                <span class="toggle-label">Auto-Compile</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Per-slide personal notes — what updates YOU need to make for the selected
+               slide. Stored per Slide-ID in review/slide-notes.json (separate from the
+               storyboard's authoring Notes: field). Auto-saves as you type. -->
+          <div class="slide-notes" id="slide-notes-box">
+            <div class="slide-notes-head">
+              <span class="slide-notes-title">My Notes<span class="slide-notes-slide" id="slide-notes-slide"></span><span class="slide-notes-badge" id="slide-notes-badge" hidden></span></span>
+              <span class="slide-notes-status" id="slide-notes-status"></span>
+            </div>
+            <textarea class="slide-notes-textarea" id="slide-notes-textarea" spellcheck="true"
+              placeholder="Select a slide, then jot the updates you need to make here — saved automatically, per slide." disabled></textarea>
+          </div>
         </div>
       </section>
 
@@ -475,6 +520,59 @@
     .layout-picker-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
     .layout-picker-status { font-size: 11px; color: var(--pds-text-secondary, rgba(255,255,255,0.5)); }
 
+    /* Expanded preview (see #btn-stage-expand).
+       .stage is a fixed-height flex column: the frame takes flex:1 but only
+       AFTER the control bar, the Layout & Component picker and My Notes have
+       taken their heights, which left the frame a few hundred pixels - and the
+       player then scales a 1920x920 slide to fit that. Expanding lifts the
+       stage over the whole window and hides the two tool panels; the control
+       bar stays so Next / Update Slide / the slide selector remain reachable. */
+    .stage.is-expanded {
+      position: fixed; inset: 0; z-index: 950;
+      background: var(--pds-bg-base, #0E0E12);
+    }
+    /* Kept as a floor in case the control bar wraps on a narrow window. With
+       the tool panels moved to the Slide tab, the frame otherwise takes the
+       whole column. */
+    .stage-frame { min-height: min(46vh, 460px); }
+    .stage.is-expanded .stage-frame { border-radius: 0; }
+    #btn-stage-expand.is-active { border-color: var(--pds-accent, #D5001C); color: var(--pds-accent, #D5001C); }
+
+    /* ── Slide tab (see #tab-slide) ──────────────────────────────────────────
+       Sections in the order a slide gets built. Scrolls as one column; the
+       panel is the side panel's width, so rows wrap rather than overflow. */
+    .slide-panel-body {
+      flex: 1; min-height: 0; overflow-y: auto;
+      padding: 12px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .slide-panel-current {
+      color: var(--pds-accent, #D5001C); font-weight: 700;
+    }
+    .slide-panel-empty {
+      margin: 0 0 8px; padding: 10px 12px;
+      font-size: 12px; line-height: 1.5;
+      color: var(--pds-text-secondary, rgba(255,255,255,0.62));
+      border: 1px dashed var(--pds-border, rgba(255,255,255,0.14)); border-radius: 10px;
+    }
+    .slide-panel-section {
+      margin: 10px 0 4px; border: 1px solid var(--pds-border, rgba(255,255,255,0.14));
+      border-radius: 10px; background: var(--pds-surface-2, rgba(255,255,255,0.03));
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .slide-panel-section-title {
+      font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--pds-text-secondary, rgba(255,255,255,0.62));
+    }
+    .slide-panel-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .slide-panel-hint {
+      margin: 0; font-size: 11px; line-height: 1.45;
+      color: var(--pds-text-secondary, rgba(255,255,255,0.5));
+    }
+    /* The picker and notes boxes keep their own styling; they only need to sit
+       flush in this column now that they are no longer under the stage. */
+    #tab-slide .layout-picker-box,
+    #tab-slide .slide-notes { margin: 10px 0 4px; }
+
     /* Per-slide personal notes box (see #slide-notes-box) */
     .slide-notes {
       margin: 10px 0 4px; border: 1px solid var(--pds-border, rgba(255,255,255,0.14));
@@ -496,7 +594,10 @@
     }
     .slide-notes-status { font-size: 11px; color: var(--pds-text-secondary, rgba(255,255,255,0.5)); }
     .slide-notes-textarea {
-      width: 100%; min-height: 84px; resize: vertical; box-sizing: border-box;
+      /* Two lines by default. This box sits under the preview frame and used to
+         reserve 84px of textarea (131px of column) whether or not anyone was
+         writing a note. Still drag-resizable when you actually need room. */
+      width: 100%; height: 44px; min-height: 30px; resize: vertical; box-sizing: border-box;
       font: inherit; font-size: 13px; line-height: 1.5; color: var(--pds-text-primary, #fff);
       background: var(--pds-surface, rgba(0,0,0,0.25));
       border: 1px solid var(--pds-border, rgba(255,255,255,0.14)); border-radius: 8px;

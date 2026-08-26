@@ -411,7 +411,19 @@
   stepDots.forEach(function (dot) { dot.classList.remove('is-active'); });
   if (stepCounter) stepCounter.style.visibility = 'hidden';
 
-  /* ── Watch the player's INTRO narration; unlock the arrow when it ends ──── */
+  /* ── Unlock the arrow when the intro narration ends ─────────────────────
+     The player's player-play-state message is the only authoritative signal.
+     Do NOT gate on the `slide-paused` class: slide-pause.js sets it from
+     `playing === false`, which is true for BOTH a learner pause and a finished
+     clip, so it can never tell the two apart — gating on it leaves the arrow
+     disabled forever once the intro ends.
+
+     Three paths, first one wins:
+       1. the ended message  — the normal case
+       2. a setTimeout poll  — covers a clip that finished before this slide
+                               subscribed; setTimeout is not throttled like rAF
+       3. a ceiling          — a clip that 404s or is blocked by autoplay never
+                               ends, and must not strand the learner            */
   (function () {
     var CR = null;
     try { CR = (window.parent && window.parent.CourseRuntime) || null; } catch (_) { CR = null; }
@@ -422,23 +434,32 @@
     /* Authoring preview: unlock right away so the steps are reviewable */
     if (CR.isDashboardPreview) { unlockSteps(); return; }
 
-    var started = false;
-    (function poll() {
+    var CEILING_MS = 20000;
+    var started    = false;
+    var lastState  = '';
+    var ceiling    = setTimeout(function () { unlockSteps(); }, CEILING_MS);
+
+    function finish() {
       if (introDone) return;
-      requestAnimationFrame(function () {
-        if (introDone) return;
-        var playing = CR.isAudioPlaying();
-        var t = CR.getAudioCurrentTime ? CR.getAudioCurrentTime() : 0;
-        if (!started && playing) started = true;
-        /* Intro finished: it played, then stopped past the start, and the
-           slide isn't merely paused by the player. */
-        if (started && !playing && t > 0 &&
-            !document.documentElement.classList.contains('slide-paused')) {
-          unlockSteps();
-          return;
-        }
-        poll();
-      });
+      clearTimeout(ceiling);
+      unlockSteps();
+    }
+
+    window.addEventListener('message', function (e) {
+      if (!e.data || e.data.type !== 'player-play-state') return;
+      if (e.data.state) lastState = e.data.state;
+      if (e.data.ended || e.data.state === 'ended') finish();
+    });
+
+    (function poll() {
+      if (introDone) { clearTimeout(ceiling); return; }
+      var playing = CR.isAudioPlaying();
+      var t = CR.getAudioCurrentTime ? CR.getAudioCurrentTime() : 0;
+      if (playing) started = true;
+      /* Played, then stopped past the start — but not merely paused by the
+         learner, which the player reports as state:'paused'. */
+      if (started && !playing && t > 0 && lastState !== 'paused') { finish(); return; }
+      setTimeout(poll, 200);
     })();
   })();
 

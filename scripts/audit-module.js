@@ -18,7 +18,13 @@
  *   VO/VTT  Missing narration mp3s or caption .vtt files
  *   HTML    Compiled slide missing entirely, or leftover TODO/lorem/
  *           [placeholder] markers in the HTML
- *   LINT    S12/S11/image-reuse findings (via lint-storyboard.js)
+ *   LAYOUT  Layout-ID unknown or missing its scripts/layouts/*.html; a layout
+ *           whose {{TOKENS}} compile.js cannot fill
+ *   COMPONENT  Slot-N-Component not in the registry, declared for a slot the
+ *           layout does not render, missing its staged
+ *           course/assets/components/<id>/ files, or absent from the compiled
+ *           slide's mount calls
+ *   LINT    TYPE/SLOT/S12/S11/image-reuse findings (via lint-storyboard.js)
  *   LMS     SCORM readiness: unstamped imsmanifest (XXXX / Module Title),
  *           meta.id still "module-id-here", .svg files inside output/course
  *           (LMS blocklist), output/ stale vs course/, missing SCORM zip
@@ -84,9 +90,25 @@ const slides = [];
 }
 const sid = s => s.fields['Slide-ID'] || `line ${s.line}`;
 
+// Does this slide's layout/template render the slide-level Image-File? A v2
+// layout always does — the image region is layout chrome, not a choice — while
+// the 5 fixed types and the legacy v1 templates vary per type.
+const { LAYOUT_CAPABILITIES: IMG_LAYOUTS, FIXED_SLIDE_TYPES: IMG_FIXED,
+        templateTakesSlideImage: fixedTakesSlideImage } = require('./lib/layout-capabilities');
+const { templateTakesSlideImage: v1TakesSlideImage } = require('./lib/template-capabilities');
+function takesSlideImage(id) {
+  if (IMG_LAYOUTS[id]) return true;
+  if (IMG_FIXED[id]) return fixedTakesSlideImage(id);
+  return v1TakesSlideImage(id);
+}
+
 // ── DRAFT / FIELD checks ─────────────────────────────────────────────────────
 for (const s of slides) {
   const t = (s.fields['Template-ID'] || '').toLowerCase();
+  // The slide's visual type: Template-ID for a fixed/legacy slide, Layout-ID
+  // for a v2 layout slide. Image checks keyed on Template-ID alone reported
+  // every layout slide as "template ?".
+  const styleId = t || String(s.fields['Layout-ID'] || '').toLowerCase();
   if (/^draft$/i.test(s.fields['Status'] || '')) add(sid(s), 'DRAFT', 'warn', `still marked Status: Draft ("${s.heading}")`);
   for (const [k, v] of Object.entries(s.fields)) {
     if (PLACEHOLDER_RX.test(v)) add(sid(s), 'FIELD', 'error', `${k} contains placeholder text: "${v.slice(0, 80)}"`);
@@ -98,11 +120,10 @@ for (const s of slides) {
     /^2KC(02|04)$/i.test(s.fields['Slide-ID'] || '');
   if (!s.fields['Voiceover-INTRO'] && !voExempt)
     add(sid(s), 'FIELD', 'warn', 'no Voiceover-INTRO field');
-  const { templateTakesSlideImage } = require('./lib/template-capabilities');
-  if (!s.fields['Image-File'] && templateTakesSlideImage(t) && !['scenario-branch'].includes(t))
-    add(sid(s), 'FIELD', 'warn', `no Image-File (template ${t || '?'})`);
-  if (s.fields['Image-File'] && !templateTakesSlideImage(t))
-    add(sid(s), 'FIELD', 'warn', `Image-File is set but template "${t}" has NO slide-level image slot — it will never display. Remove the field or change templates.`);
+  if (!s.fields['Image-File'] && takesSlideImage(styleId) && !['scenario-branch'].includes(t))
+    add(sid(s), 'FIELD', 'warn', `no Image-File (${s.fields['Layout-ID'] ? 'layout' : 'template'} ${styleId || '?'})`);
+  if (s.fields['Image-File'] && !takesSlideImage(styleId))
+    add(sid(s), 'FIELD', 'warn', `Image-File is set but "${styleId}" has NO slide-level image slot — it will never display. Remove the field or change layout.`);
 }
 
 // ── MEDIA: storyboard-referenced files ───────────────────────────────────────
@@ -252,7 +273,12 @@ function wiredVideoSrcs(txt) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const TPL_DIR = path.join(ROOT, 'scripts', 'templates');
+const FIXED_DIR = path.join(ROOT, 'scripts', 'fixed-slides');
+const LAYOUTS_DIR = path.join(ROOT, 'scripts', 'layouts');
+const COMPONENT_ASSETS = path.join(ASSETS, 'components');
 const GEN_FILE = path.join(ROOT, 'scripts', 'generate-slides.js');
+const COMPILE_FILE = path.join(ROOT, 'scripts', 'compile.js');
+const FIXED_TOKENS_FILE = path.join(ROOT, 'scripts', 'lib', 'fixed-slide-tokens.js');
 const liveSlides = (dataJson && dataJson.slides) || [];
 const liveIds = liveSlides.map(s => s.id);
 const livePos = id => liveIds.indexOf(id);
@@ -266,10 +292,13 @@ function readIf(p) { try { return fs.readFileSync(p, 'utf8'); } catch (e) { retu
 
 // ── TEMPLATE ────────────────────────────────────────────────────────────────
 {
-  // Token names the generator is able to emit (buildTokens object keys).
-  const genSrc = readIf(GEN_FILE);
-  const emitted = new Set((genSrc.match(/^\s{2,}([A-Z][A-Z0-9_]*):/gm) || [])
-    .map(m => m.trim().replace(':', '')));
+  // Token names the generators are able to emit (buildTokens object keys).
+  // engine-v2 has two: generate-slides.js still fills the v1 scripts/templates/
+  // set, and lib/fixed-slide-tokens.js fills the 5 fixed slide types that
+  // compile.js renders from scripts/fixed-slides/.
+  const tokenNames = (src) => (src.match(/^\s{2,}([A-Z][A-Z0-9_]*):/gm) || [])
+    .map(m => m.trim().replace(':', ''));
+  const emitted = new Set([...tokenNames(readIf(GEN_FILE)), ...tokenNames(readIf(FIXED_TOKENS_FILE))]);
 
   const seenTpl = new Set();
   for (const s of slides) {
@@ -277,9 +306,12 @@ function readIf(p) { try { return fs.readFileSync(p, 'utf8'); } catch (e) { retu
     if (!t || seenTpl.has(t)) continue;
     if (isHandBuilt(s)) continue;   // its HTML is the source of truth
     seenTpl.add(t);
-    const tplFile = path.join(TPL_DIR, `${t}.html`);
+    // A fixed slide type first (compile.js), then the v1 template set
+    // (generate-slides.js) so a module that has not been migrated still audits.
+    const fixedFile = path.join(FIXED_DIR, `${t}.html`);
+    const tplFile = exists(fixedFile) ? fixedFile : path.join(TPL_DIR, `${t}.html`);
     if (!exists(tplFile)) {
-      add(sid(s), 'TEMPLATE', 'error', `Template-ID "${t}" has no scripts/templates/${t}.html — slides using it cannot be compiled`);
+      add(sid(s), 'TEMPLATE', 'error', `Template-ID "${t}" has neither scripts/fixed-slides/${t}.html nor scripts/templates/${t}.html — slides using it cannot be compiled. compile.js accepts only the 5 fixed types; anything else must be re-authored as Layout-ID + Slot-N-Component`);
       continue;
     }
     // Tokens the template needs but the generator never produces → the slide
@@ -392,6 +424,78 @@ for (const id of declared) {
       if (short > 2)
         add(f.replace(/\.mp3$/i, ''), 'SYNC', 'warn',
           `captions stop ${short.toFixed(1)}s before the audio ends (audio ${dur.toFixed(1)}s, last cue ${lastCue.toFixed(1)}s) — speech at the end is uncaptioned; re-run Generate Captions with whisper`);
+    }
+  }
+}
+
+// ── LAYOUT / COMPONENT: the engine-v2 slide contract ────────────────────────
+// Nothing else in the audit looks at Layout-ID or slots, so a v2 module used to
+// pass this check with its slides unexamined. Every finding here is silent at
+// compile time or renders as an empty region.
+{
+  const { LAYOUT_CAPABILITIES } = require('./lib/layout-capabilities');
+  const { loadComponentRegistry } = require('./lib/component-registry');
+  const registry = loadComponentRegistry(path.join(ROOT, 'scripts', 'components'));
+
+  // Tokens compile.js can fill: the literal keys of its `tokens` object, its
+  // later `tokens.X =` assignments, and the SLOT_n_* pair it defaults per slot.
+  const compileSrc = readIf(COMPILE_FILE);
+  const filled = new Set([
+    ...(compileSrc.match(/^\s{6,}([A-Z][A-Z0-9_]*):/gm) || []).map(m => m.trim().replace(':', '')),
+    ...[...compileSrc.matchAll(/tokens\.([A-Z][A-Z0-9_]*)\s*=/g)].map(m => m[1]),
+  ]);
+  for (let n = 1; n <= 6; n++) { filled.add(`SLOT_${n}_COMPONENT`); filled.add(`SLOT_${n}_HTML`); }
+
+  const seenLayout = new Set();
+  for (const s of slides) {
+    const lay = String(s.fields['Layout-ID'] || '').toLowerCase();
+    if (!lay || isHandBuilt(s)) continue;
+
+    if (!LAYOUT_CAPABILITIES[lay]) {
+      add(sid(s), 'LAYOUT', 'error', `Layout-ID "${lay}" is not a known layout — valid: ${Object.keys(LAYOUT_CAPABILITIES).join(', ')}`);
+      continue;
+    }
+    const layFile = path.join(LAYOUTS_DIR, `${lay}.html`);
+    if (!exists(layFile)) {
+      add(sid(s), 'LAYOUT', 'error', `Layout-ID "${lay}" is registered in lib/layout-capabilities.js but scripts/layouts/${lay}.html is missing — slides using it cannot be compiled`);
+      continue;
+    }
+
+    // Tokens the layout needs but compile.js never fills → the safety net in
+    // compile.js rejects the slide and writes nothing (same failure mode the
+    // TEMPLATE check above catches for templates).
+    if (!seenLayout.has(lay) && filled.size) {
+      seenLayout.add(lay);
+      const need = [...new Set((readIf(layFile).match(/\{\{[A-Z0-9_]+\}\}/g) || []).map(x => x.replace(/[{}]/g, '')))];
+      const unfillable = need.filter(t => !filled.has(t));
+      if (unfillable.length)
+        add(sid(s), 'LAYOUT', 'error', `layout "${lay}" needs {{${unfillable.join('}}, {{')}}} which compile.js never fills — every slide on this layout errors and writes nothing`);
+    }
+
+    const layoutSlotNums = new Set([...readIf(layFile).matchAll(/data-slot="([0-9]+)"/g)].map(m => Number(m[1])));
+    for (let n = 1; n <= 6; n++) {
+      const cid = String(s.fields[`Slot-${n}-Component`] || '').trim();
+      if (!cid) continue;
+      const def = registry[cid];
+      if (!def) {
+        add(sid(s), 'COMPONENT', 'error', `Slot-${n}-Component "${cid}" is not in the component registry — compiling this slide errors and writes nothing. Available: ${Object.keys(registry).join(', ')}`);
+        continue;
+      }
+      if (!layoutSlotNums.has(n))
+        add(sid(s), 'COMPONENT', 'error', `Slot-${n}-Component "${cid}" has no data-slot="${n}" in layout "${lay}" — the component is built and then dropped from the slide`);
+
+      // The browser copies compile.js stages under course/assets/components/.
+      // Missing ones mean the compiled slide 404s its own CSS/JS.
+      for (const file of ['component.js', 'component.css']) {
+        if (!exists(path.join(def.dir, file))) continue;
+        if (!exists(path.join(COMPONENT_ASSETS, cid, file)))
+          add(sid(s), 'COMPONENT', 'error', `course/assets/components/${cid}/${file} is missing — the slide loads it by URL and will 404. Re-run npm run compile`);
+      }
+
+      // …and the compiled slide must actually mount it.
+      const html = readIf(slideHtmlPath(s.fields['Slide-ID']));
+      if (html && !html.includes(`ComponentRegistry['${cid}']`))
+        add(sid(s), 'COMPONENT', 'error', `compiled slide has no mount call for "${cid}" — the HTML is stale, predates the slot, or was hand-edited. Re-run npm run compile`);
     }
   }
 }

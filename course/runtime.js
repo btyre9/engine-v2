@@ -157,6 +157,15 @@
       else this.setValue("cmi.core.lesson_location", slideId);
     },
 
+    // Raw LMS status for whichever SCORM version is in play. Used at launch to
+    // tell a returning, already-finished learner apart from a new one.
+    getStatus: function () {
+      if (!this.api) return "";
+      var raw = this.getValue(this.version === "2004"
+        ? "cmi.completion_status" : "cmi.core.lesson_status");
+      return String(raw || "").trim();
+    },
+
     setIncomplete: function () {
       if (!this.api) return;
       // Only set incomplete if the course hasn't been completed yet
@@ -235,9 +244,11 @@
     finalCorrect: 0,
     finalAnswered: 0,
     finalTotal: 0,
+    finalResults: {},      // slideId -> bool, per attempt; totals derive from this
     activeFQIds: [],       // randomly selected FQ slide IDs for current attempt
     // TOC locking
     furthestSlide: 0,      // highest slide index the learner has reached
+    audioStallTimer: null, // watchdog for narration that buffers and never resumes
     quizCompleted: false,  // true after any quiz attempt — unlocks all TOC items
     cueEditor: {
       open: false,
@@ -380,8 +391,11 @@
     if (titleEl) titleEl.textContent = "Question " + (pos + 1) + " of " + state.activeFQIds.length;
   }
 
+  // Knowledge-check slides — same two conventions as isFQSlide: canonical
+  // 2KC01-2KC04, legacy KC-CC01-001 / KC_CC08_001. Used by renderToc, where a
+  // miss makes KC and FQ slides consume content slide numbers.
   function isKCSlide(id) {
-    return /^2KC/.test(String(id || ""));
+    return /^(2KC|KC[-_])/i.test(String(id || ""));
   }
 
   function setAudioStartOverlayVisible(visible) {
@@ -543,6 +557,17 @@
     syncCaptionToAudioTime();
     syncAudioProgress();
     if (state.cueEditor.open) updateCueCurrentTimeLabel();
+
+    /* Safety net: 'ended' is unreliable on backgrounded tabs and iOS Safari.
+       If the clip has effectively finished, release the gate ourselves rather
+       than waiting for an event that may never arrive. */
+    if (state.nextLockedByAudio && state.audio) {
+      var d = state.audio.duration;
+      if (isFinite(d) && d > 0 && state.audio.currentTime >= d - AUDIO_END_EPSILON) {
+        voGateLog("NEAR-END release - 'ended' had not fired at " + state.audio.currentTime.toFixed(2) + "s of " + d.toFixed(2) + "s. Unlocking from timeupdate."); /* TEMP-VO-GATE-DEBUG */
+        onAudioEnded();
+      }
+    }
   }
 
   function onAudioSeeked() {
@@ -551,12 +576,86 @@
     if (state.cueEditor.open) updateCueCurrentTimeLabel();
   }
 
+  /* --------------------------------------------------------------------
+     VO gate safety net.
+
+     The gate (state.nextLockedByAudio) is released by onAudioEnded. Narration
+     can fail three ways, and only the first two announce themselves:
+       1. 'ended'  - finished normally
+       2. 'error'  - failed to load or decode
+       3. silence  - buffered and never resumed, so neither event ever fires
+     Case 3 leaves Next locked permanently: the learner cannot finish and the
+     LMS never receives a completion. Treat a stall that does not resolve as an
+     ending. A missed line of narration beats a trapped learner.
+     -------------------------------------------------------------------- */
+  var AUDIO_STALL_LIMIT_MS = 8000;
+  var AUDIO_END_EPSILON = 0.35;
+
+  /* TEMP-VO-GATE-DEBUG — remove this block and every line tagged
+     TEMP-VO-GATE-DEBUG once the gate has been verified.
+     Filter the browser console on: VO-GATE                                  */
+  function voGateLog(msg, extra) {
+    try {
+      if (extra === undefined) console.log("%c[VO-GATE]%c " + msg, "color:#d5001c;font-weight:bold", "color:inherit");
+      else console.log("%c[VO-GATE]%c " + msg, "color:#d5001c;font-weight:bold", "color:inherit", extra);
+    } catch (_e) {}
+  }
+
+  function clearAudioStallTimer() {
+    if (!state.audioStallTimer) return;
+    voGateLog("playback RECOVERED - watchdog cancelled before firing."); /* TEMP-VO-GATE-DEBUG */
+    clearTimeout(state.audioStallTimer);
+    state.audioStallTimer = null;
+  }
+
+  function onAudioStalled() {
+    clearAudioStallTimer();
+    voGateLog("STALL detected - audio buffer ran dry. Watchdog armed for " + (AUDIO_STALL_LIMIT_MS / 1000) + "s."); /* TEMP-VO-GATE-DEBUG */
+    state.audioStallTimer = setTimeout(function () {
+      state.audioStallTimer = null;
+      voGateLog("WATCHDOG FIRED - audio never resumed. Releasing Next. Gate was locked: " + state.nextLockedByAudio); /* TEMP-VO-GATE-DEBUG */
+      if (state.nextLockedByAudio) onAudioEnded();
+    }, AUDIO_STALL_LIMIT_MS);
+  }
+
+  /* Attach failure-path listeners to a narration channel. Used by both the
+     slide-load path and the sandbox-swap-audio path so neither can trap. */
+  /* TEMP-VO-GATE-DEBUG */
+  function onAudioFailOpen(e) {
+    var code = "";
+    try { if (this && this.error) code = " (media error code " + this.error.code + ")"; } catch (_e) {}
+    voGateLog("FAIL-OPEN on '" + (e && e.type) + "'" + code + " - releasing Next.");
+    onAudioEnded();
+  }
+
+  function attachAudioSafetyListeners(a) {
+    if (!a) return;
+    a.addEventListener("error", onAudioFailOpen);
+    a.addEventListener("abort", onAudioFailOpen);
+    a.addEventListener("stalled", onAudioStalled);
+    a.addEventListener("waiting", onAudioStalled);
+    a.addEventListener("playing", clearAudioStallTimer);
+    a.addEventListener("canplaythrough", clearAudioStallTimer);
+  }
+
+  function detachAudioSafetyListeners(a) {
+    clearAudioStallTimer();
+    if (!a) return;
+    a.removeEventListener("error", onAudioFailOpen);
+    a.removeEventListener("abort", onAudioFailOpen);
+    a.removeEventListener("stalled", onAudioStalled);
+    a.removeEventListener("waiting", onAudioStalled);
+    a.removeEventListener("playing", clearAudioStallTimer);
+    a.removeEventListener("canplaythrough", clearAudioStallTimer);
+  }
+
   function onAudioEnded() {
     syncCaptionToAudioTime();
     syncAudioProgress();
     updateAudioUi();
     if (state.cueEditor.open) updateCueCurrentTimeLabel();
     var wasAudioLocked = state.nextLockedByAudio;
+    if (wasAudioLocked) voGateLog("gate RELEASED - Next is now enabled."); /* TEMP-VO-GATE-DEBUG */
     state.nextLockedByAudio = false;
     updateNavButtons();
     if (wasAudioLocked && !state.nextLockedByInteraction && !state.nextLockedByInteractionAudio) pulseNextButton();
@@ -653,10 +752,15 @@
     state.slideIndex = i;
     var nextBtn = $("btn-next");
     if (nextBtn) nextBtn.classList.remove("pulse-unlock");
-    if (i > state.furthestSlide) {
-      state.furthestSlide = i;
-      updateTocLock();
-    }
+    if (i > state.furthestSlide) state.furthestSlide = i;
+    /* Refresh the menu locks on EVERY slide change, not only when
+       furthestSlide advances. On a bookmark resume the restore sets
+       furthestSlide to the resumed index before showSlide runs, so
+       `i > furthestSlide` was false and the menu kept the locks it had been
+       rendered with back when furthestSlide was 0 — a returning learner
+       resumed at their bookmark and could not select a single slide they had
+       already viewed. */
+    updateTocLock();
     scorm.setLocation(slides[i].id);
     scorm.commit();
     // Reset slide-scoped locks on every slide change
@@ -666,6 +770,7 @@
     state.markedInteractionIds = {};
     var slideAudio = resolveSlideAudioSrc(slides[i]);
     state.nextLockedByAudio = !!slideAudio && !state.devMode;
+    voGateLog("slide " + (i + 1) + " (" + slides[i].id + ") - gate " + (state.nextLockedByAudio ? "LOCKED" : "not locked") + ", narration: " + (slideAudio || "none")); /* TEMP-VO-GATE-DEBUG */
     var slideSrc = "./slides/" + slides[i].id + ".html";
     if (forceReplay) slideSrc += "?replay=" + Date.now();
     $("slide-frame").src = slideSrc;
@@ -689,6 +794,7 @@
       state.audio.removeEventListener("timeupdate", onAudioTimeUpdate);
       state.audio.removeEventListener("seeked", onAudioSeeked);
       state.audio.removeEventListener("ended", onAudioEnded);
+      detachAudioSafetyListeners(state.audio);
       state.audio.pause();
       state.audio = null;
     }
@@ -708,7 +814,8 @@
       state.audio.addEventListener("ended", onAudioEnded);
       // If the narration cannot load, treat it as finished: otherwise Next stays
       // locked and slides that gate on the intro VO never become interactive.
-      state.audio.addEventListener("error", onAudioEnded);
+      // Also covers abort and non-resolving stalls - see attachAudioSafetyListeners.
+      attachAudioSafetyListeners(state.audio);
       var needsClickUnlock = isModuleFirstSlide(slides[i]) && !state.audioStartPromptShown[slides[i].id];
       if (needsClickUnlock) {
         setAudioStartOverlayVisible(true);
@@ -752,8 +859,16 @@
     else openMenu();
   }
 
+  // Final-quiz slides. Canonical ids are 3FQ01-3FQ10 plus 3FQ-SCORE, but CC01
+  // and CC08 predate that convention and use FQ-CC01-001 / FQ_CC08_001 (and
+  // FQ-CC01-SCORE / FQ_CC08_SCORE). Matching only /^3FQ/ silently disabled the
+  // WHOLE quiz in those two modules — initFinalQuiz() built an empty pool so
+  // there was no shuffle and no 5-question draw, injectFQCounter() never
+  // replaced the authored "Question N" labels, and the sandbox-next handler
+  // never counted an answer. Every learner scored 0% and the LMS recorded a
+  // fail no matter what they answered. Keep this tolerant of both shapes.
   function isFQSlide(id) {
-    return /^3FQ/.test(String(id || ""));
+    return /^(3FQ|FQ[-_])/i.test(String(id || ""));
   }
 
   function renderToc() {
@@ -1761,6 +1876,7 @@
     state.finalTotal   = state.activeFQIds.length;
     state.finalCorrect  = 0;
     state.finalAnswered = 0;
+    state.finalResults  = {};
   }
 
   function getNextSlideIndex(fromIndex) {
@@ -2287,6 +2403,7 @@
               state.audio.removeEventListener("timeupdate",      onAudioTimeUpdate);
               state.audio.removeEventListener("seeked",          onAudioSeeked);
               state.audio.removeEventListener("ended",           onAudioEnded);
+              detachAudioSafetyListeners(state.audio);
               state.audio.pause();
               state.audio = null;
             }
@@ -2300,16 +2417,22 @@
             state.audio.addEventListener("timeupdate",      onAudioTimeUpdate);
             state.audio.addEventListener("seeked",          onAudioSeeked);
             state.audio.addEventListener("ended",           onAudioEnded);
+            attachAudioSafetyListeners(state.audio);
             // Lock Next for swapped audio and release both locks when it ends.
             // This is belt-and-suspenders alongside the slide's sandbox-unlock-next message.
             state.nextLockedByAudio = true;
-            state.audio.addEventListener("ended", function onSwapEnded() {
+            var onSwapEnded = function () {
               var wasInteractionLocked = state.nextLockedByInteraction;
               state.nextLockedByInteraction = false;
               state.nextLockedByAudio = false;
               updateNavButtons();
               if (wasInteractionLocked && !state.nextLockedByInteractionAudio) pulseNextButton();
-            }, { once: true });
+            };
+            state.audio.addEventListener("ended", onSwapEnded, { once: true });
+            // Swapped audio previously had no failure path at all: a 404 here
+            // left Next locked forever. Release on error/abort too.
+            state.audio.addEventListener("error", onSwapEnded, { once: true });
+            state.audio.addEventListener("abort", onSwapEnded, { once: true });
             updateNavButtons();
             updateAudioUi();
             attemptStartAudioPlayback();
@@ -2318,9 +2441,20 @@
         case "sandbox-next":
           if (typeof e.data.correct === 'boolean') {
             var curSlide = (state.data.slides || [])[state.slideIndex];
-            if (curSlide && isFQSlide(curSlide.id) && !/[_-]SCORE$/i.test(curSlide.id)) {
-              state.finalAnswered += 1;
-              if (e.data.correct) state.finalCorrect += 1;
+            if (curSlide && isFQSlide(curSlide.id) && !/[_-]SCORE$/i.test(curSlide.id) &&
+                state.activeFQIds.indexOf(curSlide.id) >= 0) {
+              /* Record per question rather than incrementing. Two things this
+                 prevents: a question outside this attempt's shuffled set being
+                 counted against a smaller finalTotal, and a re-answer adding a
+                 second tally for the same question. Either one pushed the
+                 reported score above 100%. */
+              state.finalResults[curSlide.id] = !!e.data.correct;
+              var fqIds = Object.keys(state.finalResults);
+              state.finalAnswered = fqIds.length;
+              state.finalCorrect  = 0;
+              for (var fqi = 0; fqi < fqIds.length; fqi++) {
+                if (state.finalResults[fqIds[fqi]]) state.finalCorrect += 1;
+              }
             }
           }
           var snNext = getNextSlideIndex(state.slideIndex);
@@ -2592,6 +2726,20 @@
     setupReview();
 
     // Bookmark: mark incomplete (won't overwrite a prior "completed" status)
+    /* A learner who already finished the course gets the whole menu back.
+       closeSession() deliberately exits without "suspend" once the status is
+       completed/passed/failed, which tells SCORM to discard the bookmark — so
+       on the next launch there is nothing to resume from and furthestSlide
+       starts at 0, relocking every slide they had viewed. quizCompleted is read
+       only by updateTocLock, so restoring it here reopens navigation for review
+       and changes nothing else. Read BEFORE setIncomplete(), which can
+       overwrite the status we are testing. */
+    var priorStatus = scorm.getStatus();
+    if (/^(completed|passed|failed)$/i.test(priorStatus)) {
+      state.quizCompleted = true;
+      updateTocLock();
+    }
+
     scorm.setIncomplete();
 
     // Resume from URL slide parameter or SCORM bookmark if one exists
@@ -2614,10 +2762,22 @@
             state.furthestSlide = allSlides.length - 1;
             state.quizCompleted = true;
           } else if (isFQSlide(bookmark)) {
-            // Mid-quiz — restart from first FQ slide
-            for (var fi = 0; fi < allSlides.length; fi++) {
-              if (isFQSlide(allSlides[fi].id) && !/[_-]SCORE$/i.test(allSlides[fi].id)) {
-                startIndex = fi; break;
+            // Mid-quiz — start a fresh attempt at the top of the SHUFFLED
+            // active list. Resuming to the manifest's first FQ slide sent the
+            // learner through a question outside activeFQIds (always the same
+            // one, so retakes looked un-randomised) and counted it against a
+            // smaller finalTotal.
+            initFinalQuiz();
+            var firstActiveIdx = state.activeFQIds.length
+              ? findSlideIndexById(state.activeFQIds[0])
+              : -1;
+            if (firstActiveIdx >= 0) {
+              startIndex = firstActiveIdx;
+            } else {
+              for (var fi = 0; fi < allSlides.length; fi++) {
+                if (isFQSlide(allSlides[fi].id) && !/[_-]SCORE$/i.test(allSlides[fi].id)) {
+                  startIndex = fi; break;
+                }
               }
             }
             state.furthestSlide = startIndex;

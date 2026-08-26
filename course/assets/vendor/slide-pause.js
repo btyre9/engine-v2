@@ -12,7 +12,13 @@
 
   window.addEventListener('message', function (e) {
     if (!e.data || e.data.type !== 'player-play-state') return;
-    var paused = e.data.playing === false;
+    /* "ended" is not "paused". The player sends state:'ended' when the
+       narration finishes and state:'paused' only when the learner actually
+       pauses. Treating the end of a clip as a pause froze the GSAP global
+       timeline for the rest of the slide, so any interaction armed at VO-end
+       animated nothing when clicked. Fall back to `playing` when state is
+       absent, so older players keep working unchanged. */
+    var paused = e.data.state ? e.data.state === 'paused' : e.data.playing === false;
 
     /* 1. CSS class — tick loops guard on this; also gates the CSS rule above */
     document.documentElement.classList.toggle('slide-paused', paused);

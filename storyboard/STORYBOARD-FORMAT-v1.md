@@ -1,8 +1,16 @@
 # Storyboard Format v1
 
+> [!IMPORTANT]
+> **Rule 2 below is v1.** In engine-v2 a slide declares `Layout-ID` plus
+> `Slot-N-Component`, or one of the five fixed `Template-ID` types. The other
+> three rules — one field per line, every required field present, canonical field
+> names and explicit voiceover keys — apply unchanged and matter more than ever,
+> since slot fields are read by prefix. See
+> **[../LAYOUT-COMPONENT-REFERENCE.md](../LAYOUT-COMPONENT-REFERENCE.md)**.
+
 ## Authoring standard
 
-The source storyboard is the single source of truth for every slide in the module. Write it so that running `npm run import-storyboard` followed by `npm run generate-slides` produces slides that are complete and ready to review in a browser — with nothing left to fill in except images that have not yet been sourced.
+The source storyboard is the single source of truth for every slide in the module. Write it so that running `npm run import-storyboard` followed by `npm run compile` produces slides that are complete and ready to review in a browser — with nothing left to fill in except images that have not yet been sourced.
 
 **The bar:** a reviewer should be able to open any generated slide and see finished, accurate content. If a slide requires hand-editing the HTML after generation, the storyboard was incomplete.
 
@@ -11,8 +19,8 @@ The source storyboard is the single source of truth for every slide in the modul
 **1. One field per line.**
 The parser reads each line as a single `Key: Value` pair. Any field name written on the same line as another field is silently swallowed into the preceding value and never parsed. This is the most common failure mode — it produces slides that render without errors but are missing images, bullets, or other content. See the *Field formatting rules* section below.
 
-**2. Always include `Template-ID` explicitly.**
-The parser will infer a template from the slide title or content type when `Template-ID` is missing, but the inference is unreliable. Always specify the exact template ID from `TEMPLATE-REFERENCE.md`. If the wrong template is inferred, the wrong HTML structure is generated and the slide requires a full rebuild.
+**2. Always declare the slide type explicitly.**
+In engine-v2 that means `Layout-ID` plus a `Slot-N-Component` for content slides, or one of the five fixed `Template-ID` types (`hero-title`, `learning-objectives`, `knowledge-check`, `final-quiz`, `quiz-score`) for the structural ones. Take the exact IDs and field names from `../LAYOUT-COMPONENT-REFERENCE.md`. Nothing is inferred: a slide that declares neither is a hard compile error, and a slide that declares both compiles as the fixed type and silently discards the layout and every slot on it. (v1 note: `generate-slides.js` *would* guess a template from the slide title when `Template-ID` was missing, and the guess was unreliable — engine-v2 refuses to guess instead.)
 
 **3. Include every required field for the chosen template.**
 Every template in `TEMPLATE-REFERENCE.md` lists its required fields. A slide block in the source storyboard must include all of them. Optional fields should be included whenever the content is known. Fields that are left out produce placeholder HTML or empty layout slots.

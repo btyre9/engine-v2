@@ -194,6 +194,10 @@ async function main() {
   const fqBgPicker = makeFqBgPicker();
 
   let written = 0, skipped = 0, errors = 0;
+  // Slides that failed to compile. They are excluded from course.data.json
+  // below — an entry there with no matching course/slides/<id>.html gives the
+  // player a nav stop it cannot load.
+  const failedIds = new Set();
 
   for (const slide of slides) {
     const slideId = slide['Slide-ID'];
@@ -217,6 +221,7 @@ async function main() {
       if (!fs.existsSync(fixedPath)) {
         console.error(`  ERROR  ${slideId} — fixed slide type not found: ${templateId}.html`);
         errors++;
+        failedIds.add(slideId);
         continue;
       }
       const fixedHtml = fs.readFileSync(fixedPath, 'utf8');
@@ -227,6 +232,7 @@ async function main() {
         const unique = Array.from(new Set(leftover)).join(', ');
         console.error(`  ERROR  ${slideId} — unfilled fixed-slide placeholder(s): ${unique}`);
         errors++;
+        failedIds.add(slideId);
         continue;
       }
       fs.writeFileSync(outPath, rendered, 'utf8');
@@ -238,6 +244,7 @@ async function main() {
     if (!layoutId) {
       console.error(`  ERROR  ${slideId} — neither Template-ID nor Layout-ID set`);
       errors++;
+      failedIds.add(slideId);
       continue;
     }
 
@@ -245,6 +252,7 @@ async function main() {
     if (!fs.existsSync(layoutPath)) {
       console.error(`  ERROR  ${slideId} — layout not found: ${layoutId}.html`);
       errors++;
+      failedIds.add(slideId);
       continue;
     }
     const layoutHtml = fs.readFileSync(layoutPath, 'utf8');
@@ -307,7 +315,7 @@ async function main() {
       );
     }
 
-    if (hadError) { errors++; continue; }
+    if (hadError) { errors++; failedIds.add(slideId); continue; }
 
     tokens.HEAD_LINKS = Array.from(headLinks).join('\n');
     tokens.BODY_SCRIPTS = Array.from(bodyScripts).join('\n');
@@ -320,6 +328,7 @@ async function main() {
       const unique = Array.from(new Set(leftover)).join(', ');
       console.error(`  ERROR  ${slideId} — unfilled layout placeholder(s): ${unique}`);
       errors++;
+      failedIds.add(slideId);
       continue;
     }
 
@@ -337,16 +346,21 @@ async function main() {
   if (!existing.meta) existing.meta = {};
   existing.meta.title = courseTitle;
 
-  existing.slides = slides.map((slide) => {
-    const slideId = slide['Slide-ID'];
-    const entry = { id: slideId, title: slide['Slide-Title'] || slideId };
-    if (slide['Voiceover-INTRO']) entry.audio_vo = resolveAudioPaths(slideId).playerPath;
-    return entry;
-  });
+  existing.slides = slides
+    .filter((slide) => !failedIds.has(slide['Slide-ID']))
+    .map((slide) => {
+      const slideId = slide['Slide-ID'];
+      const entry = { id: slideId, title: slide['Slide-Title'] || slideId };
+      if (slide['Voiceover-INTRO']) entry.audio_vo = resolveAudioPaths(slideId).playerPath;
+      return entry;
+    });
   existing.quiz = existing.quiz || { final_quiz: { passing_score: 80, questions: [] } };
 
   fs.writeFileSync(dataPath, JSON.stringify(existing, null, 2) + '\n', 'utf8');
-  console.log(`\n✓ course.data.json  (${slides.length} slides)`);
+  console.log(`
+✓ course.data.json  (${existing.slides.length} slides`
+    + (failedIds.size ? `, ${failedIds.size} omitted: ${Array.from(failedIds).join(', ')}` : '')
+    + ')');
 
   console.log('\n' + '─'.repeat(60));
   console.log(`Written: ${written}  |  Skipped: ${skipped}  |  Errors: ${errors}`);

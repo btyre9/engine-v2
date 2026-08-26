@@ -380,8 +380,9 @@ var SandboxRuntime = (function () {
 
     // First-time visit: mark it and play the item's audio THROUGH the player so
     // we get an 'ended' signal. Next is NOT unlocked here — it unlocks only once
-    // a clip finishes with every item visited (see the listener below), which
-    // stops learners from rapid-clicking through without listening.
+    // a clip finishes with every item visited (see the listener below).
+    // NOTE: only the LAST clip has to play. Clicking through the earlier items
+    // without hearing them is allowed by design — see COURSE-RULES I7.
     if (!visited.has(label)) {
       visited.add(label);
       itemEl.classList.add('is-visited');
@@ -408,8 +409,8 @@ var SandboxRuntime = (function () {
   });
 
   // Unlock Next only when an item's audio clip finishes AND every item has been
-  // visited. Rapid clicks interrupt earlier clips (no 'ended'), so the learner
-  // must let the final clip play out before Next enables.
+  // visited — so the learner must let the final clip play out before Next
+  // enables. Earlier clips may be interrupted freely; that is intentional.
   window.addEventListener('message', function (e) {
     if (!e.data || e.data.type !== 'player-interaction-ended') return;
     if (visited.size >= TOTAL_ITEMS) {

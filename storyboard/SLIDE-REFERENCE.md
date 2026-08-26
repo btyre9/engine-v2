@@ -1,5 +1,11 @@
 # Porsche WBT Storyboard — AI Generation Guide
 
+> [!IMPORTANT]
+> **This documents the v1 slide types.** engine-v2 keeps five of them as
+> `Template-ID` slides (`hero-title`, `learning-objectives`, `knowledge-check`,
+> `final-quiz`, `quiz-score`) and replaces the rest with `Layout-ID` +
+> `Slot-N-Component`. See **[../LAYOUT-COMPONENT-REFERENCE.md](../LAYOUT-COMPONENT-REFERENCE.md)**.
+
 **How to use this document:**
 Give this file to Claude AI along with a course outline and learning objectives.
 Claude will produce a complete, parser-ready storyboard `.md` file.

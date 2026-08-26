@@ -1,4 +1,11 @@
 # Storyboard Authoring Kit
+
+> [!IMPORTANT]
+> **Written for the v1 template system.** The formatting rules, VO conventions,
+> caption rules and image direction here all still apply. The slide *types* do
+> not: engine-v2 keeps only five `Template-ID` slides and authors everything else
+> as `Layout-ID` + `Slot-N-Component`. Take the slide vocabulary from **[LAYOUT-COMPONENT-REFERENCE.md](LAYOUT-COMPONENT-REFERENCE.md)**.
+
 ### For use as Claude Project Instructions or pasted at the start of a new Claude Chat session
 
 > **When to open this doc:** You're sitting down with learning material (PowerPoint, Content Outline, WBT Info Outline, SME notes, etc.) and need to produce a parser-ready `storyboard/course.md` for a new Porsche WBT module.

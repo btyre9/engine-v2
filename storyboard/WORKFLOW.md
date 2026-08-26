@@ -1,4 +1,13 @@
 # Storyboard-to-Course Workflow
+
+> [!IMPORTANT]
+> **The compile step in engine-v2 is `npm run compile`**, not
+> `npm run generate-slides`, and slides are typed by `Layout-ID` +
+> `Slot-N-Component` rather than `Template-ID` — see
+> **[../LAYOUT-COMPONENT-REFERENCE.md](../LAYOUT-COMPONENT-REFERENCE.md)**.
+> Run `npm run lint-storyboard` before compiling; its TYPE and SLOT rules catch
+> the silent failures.
+
 ### Porsche WBT — Module Pipeline
 
 ---

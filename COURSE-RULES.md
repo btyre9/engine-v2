@@ -1,5 +1,12 @@
 # Course Authoring Rules
 
+> [!IMPORTANT]
+> **Every rule in this file still applies.** Only the slide vocabulary changed:
+> where a rule names a v1 template, read it as the engine-v2 layout and component
+> that do the same job — see **[LAYOUT-COMPONENT-REFERENCE.md](LAYOUT-COMPONENT-REFERENCE.md)**. The pacing rule's "passive slide" is a layout
+> slide carrying no component, or only a `text-panel`. `npm run lint-storyboard`
+> enforces the pacing, repeat, slide-type and slot rules mechanically.
+
 > **When to open this doc:** You're about to run `generate-slides` (especially with `--force`), debating whether regeneration is safe, or signing off a finished module for delivery.
 > **It answers:** Regeneration safety (PL5), new-module delivery checklist (Part 9), interaction-lock rules (I1–I6), audio rules (A1–A7), quiz counts and structure (Q0–Q4), template-build rules (T1–T4).
 > **Does NOT cover:** How to write storyboard content (see [STORYBOARD-AUTHORING-KIT.md](STORYBOARD-AUTHORING-KIT.md)) or template field schemas (see [TEMPLATE-REFERENCE.md](TEMPLATE-REFERENCE.md)).
@@ -294,7 +301,11 @@ These four controls are never disabled by any lock state — not during INTRO, n
 - **Speed**
 
 ### I7 — Next unlocks only after the last interaction clip finishes playing
-Unlocking Next is gated on the **audio**, not the click. When the learner completes the final required interaction, Next must stay locked until that last clip's VO finishes playing (or errors). This stops rapid-clicking through content without hearing it, and it must hold in the dashboard **preview and the shipped course alike** — never rely on the runtime's dev-mode audio lock, which is disabled in preview.
+Unlocking Next is gated on the **audio**, not the click. When the learner completes the final required interaction, Next must stay locked until that last clip's VO finishes playing (or errors). It must hold in the dashboard **preview and the shipped course alike** — never rely on the runtime's dev-mode audio lock, which is disabled in preview.
+
+**Scope of this rule — read before "hardening" it.** I7 gates the *last* clip only. A learner can click through the earlier items without hearing them, and that is **deliberate, not a gap**. Every item must still be *clicked*, which guarantees exposure, but nothing forces the learner to listen. Assessment is the job of the knowledge checks and the final quiz, which draws 5 random questions from a pool of 10 with shuffled answers at an 80% threshold — a real check that skimming does not beat. The audience is expert technicians; forcing them to sit through narration they do not need is padding, and it generates "the Next button is broken" support traffic.
+
+Crediting each item only when *its own* clip finishes was implemented and deliberately reverted on 2026-08-10. Do not re-add it without a stakeholder reason — e.g. a compliance requirement for demonstrable content exposure independent of assessment.
 
 **Implementation (every interaction template follows this):**
 - Post the slide-level `sandbox-lock-next` at slide start (works in dev + production).
