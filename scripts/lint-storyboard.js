@@ -302,6 +302,139 @@ for (const s of slides) {
 // tile-explore was superseded by card-explore because the two read as the same
 // layout to a learner. Alternating between them therefore does NOT satisfy the
 // no-repeat rule, so collapse them to one identity before comparing.
+// ── SHAPE / CAPACITY: the slot contract ──────────────────────────────────────
+// A layout gives its slot a measured box (lib/layout-capabilities.js `slot`);
+// a component says what it needs (manifest.json `slot`). Text size is fixed
+// (16 px label floor, md body), so the only thing that flexes is how much
+// content a slide carries — and that is checked here, before it renders.
+function countItems(componentId, get) {
+  const list = (k) => String(get(k) || '').split(',').map(x => x.trim()).filter(Boolean);
+  const seq = (prefix, max) => { let n = 0; for (let i = 1; i <= max; i++) { if (get(`${prefix}${i}`)) n = i; else break; } return n; };
+  switch (componentId) {
+    case 'accordion': case 'tabs': case 'carousel': return list('Item-Order');
+    case 'cards': return list('Card-Order');
+    case 'hotspot': return list('Hotspot-Order');
+    case 'drag-match': return Array.from({ length: seq('Match-', 12) }, (_, i) => String(i + 1));
+    case 'multiple-choice': return Array.from({ length: seq('Choice-', 4) }, (_, i) => String(i + 1));
+    case 'stepper': return Array.from({ length: seq('Step-Title-', 15) }, (_, i) => String(i + 1));
+    default: return null;
+  }
+}
+function itemTexts(componentId, label, get) {
+  // the strings a learner reads for one item, each with the manifest limit that applies
+  const plain = (v) => String(v || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const split = (v) => String(v || '').split('|').map(x => plain(x)).filter(Boolean);
+  switch (componentId) {
+    case 'accordion': case 'tabs': case 'carousel':
+      return [{ what: `Item-Title-${label}`, text: plain(get(`Item-Title-${label}`)), limit: 'maxTitleChars' }];
+    case 'cards':
+      return [{ what: `Card-Title-${label}`, text: plain(get(`Card-Title-${label}`)), limit: 'maxTitleChars' }]
+        .concat(split(get(`Card-Bullets-${label}`)).map((b, i) => ({ what: `Card-Bullets-${label} [${i + 1}]`, text: b, limit: 'maxBulletChars' })));
+    case 'hotspot':
+      return [{ what: `Item-${label}-Title`, text: plain(get(`Item-${label}-Title`)), limit: 'maxTitleChars' }];
+    case 'drag-match':
+      return split(get(`Match-${label}`)).map((side, i) => ({ what: `Match-${label} ${i ? 'right' : 'left'}`, text: side, limit: 'maxItemChars' }));
+    case 'multiple-choice':
+      return [{ what: `Choice-${label}`, text: plain(get(`Choice-${label}`)), limit: 'maxItemChars' }];
+    case 'stepper':
+      return [{ what: `Step-Title-${label}`, text: plain(get(`Step-Title-${label}`)), limit: 'maxTitleChars' }]
+        .concat(split(get(`Step-Body-${label}`)).map((b, i) => ({ what: `Step-Body-${label} [${i + 1}]`, text: b, limit: 'maxBulletChars' })));
+    default: return [];
+  }
+}
+for (const s of slides) {
+  const lay = String(s.fields['Layout-ID'] || '').toLowerCase();
+  const box = lay && LAYOUT_CAPABILITIES[lay] && LAYOUT_CAPABILITIES[lay].slot;
+  if (!box) continue;
+  for (const { n, id } of declaredSlots(s)) {
+    const def = REGISTRY[id];
+    const need = def && def.manifest && def.manifest.slot;
+    if (!need) continue;
+    const get = (k) => s.fields[`Slot-${n}-${k}`];
+    if ((need.minWidth && box.w < need.minWidth) || (need.minHeight && box.h < need.minHeight)) {
+      const fits = Object.entries(LAYOUT_CAPABILITIES)
+        .filter(([, c]) => c.slot && c.slot.w >= (need.minWidth || 0) && c.slot.h >= (need.minHeight || 0))
+        .map(([k]) => k);
+      warn('SHAPE', s, `"${id}" needs a slot of at least ${need.minWidth || 0}x${need.minHeight || 0} px but layout "${lay}" gives it ${box.w}x${box.h}. Layouts that fit: ${fits.join(', ') || '(none)'}.`);
+    }
+    const items = countItems(id, get);
+    if (items) {
+      let cap = need.maxItems || Infinity;
+      if (need.itemHeight) cap = Math.min(cap, Math.floor((box.h - (need.reservedHeight || 0)) / need.itemHeight));
+      if (items.length > cap)
+        warn('CAPACITY', s, `"${id}" has ${items.length} items; at fixed type size the ${box.w}x${box.h} slot of "${lay}" holds ${cap}. Split the slide or move to a taller layout.`);
+      for (const label of items) {
+        for (const t of itemTexts(id, label, get)) {
+          const lim = need[t.limit];
+          if (lim && t.text.length > lim)
+            warn('CAPACITY', s, `Slot-${n}-${t.what} is ${t.text.length} chars (max ${lim} for "${id}"): "${t.text.slice(0, 50)}...". Shorten it; type does not shrink to fit.`);
+        }
+        if (need.maxBullets && (id === 'cards' || id === 'stepper')) {
+          const key = id === 'cards' ? `Card-Bullets-${label}` : `Step-Body-${label}`;
+          const count = String(get(key) || '').split('|').map(x => x.trim()).filter(Boolean).length;
+          if (count > need.maxBullets) warn('CAPACITY', s, `Slot-${n}-${key} has ${count} bullets (max ${need.maxBullets} for "${id}").`);
+        }
+      }
+    }
+    if (id === 'text-panel' && need.maxBullets) {
+      let count = 0; for (let i = 1; i <= 10; i++) { if (get(`Bullet-${i}`)) count = i; else break; }
+      if (count > need.maxBullets) warn('CAPACITY', s, `text-panel has ${count} bullets (max ${need.maxBullets}).`);
+    }
+  }
+}
+
+// ── VO / MODALITY: per-item narration (Clark & Mayer modality principle) ─────
+// Every item in an explore component needs its own clip, and item bodies are
+// labels, not paragraphs. compile.js hands the clips to components as
+// data.audio; import-storyboard/generate-vo already produce them from
+// Voiceover-CLICK-<Label>, Voiceover-TAB-<Label> and Voiceover-STEP-<N>.
+const MODALITY_BODY_MAX = 280; // chars of visible text before a body reads as a paragraph
+function labelsOf(componentId, get) {
+  const list = (k) => String(get(k) || '').split(',').map(x => x.trim()).filter(Boolean);
+  switch (componentId) {
+    case 'accordion': case 'tabs': case 'carousel': return { kind: 'label', labels: list('Item-Order') };
+    case 'cards': return { kind: 'label', labels: list('Card-Order') };
+    case 'hotspot': return { kind: 'label', labels: list('Hotspot-Order') };
+    case 'inline-widget': {
+      const labels = list('Option-Labels').map(p => (p.split('=')[1] || '').trim()).filter(Boolean);
+      return { kind: 'label', labels, needsOptionLabels: !labels.length };
+    }
+    case 'stepper': {
+      const n = []; for (let i = 1; i <= 15; i++) { if (get(`Step-Title-${i}`)) n.push(String(i)); else break; }
+      return { kind: 'step', labels: n };
+    }
+    default: return null;
+  }
+}
+for (const s of slides) {
+  if (!s.fields['Layout-ID']) continue;
+  for (const { n, id } of declaredSlots(s)) {
+    const get = (k) => s.fields[`Slot-${n}-${k}`];
+    const info = labelsOf(id, get);
+    if (!info) continue;
+    if (info.needsOptionLabels) {
+      warn('VO', s, `Slot-${n} ("${id}") has no Slot-${n}-Option-Labels, so no option can carry a Voiceover-CLICK clip. Map radio ids to labels (e.g. "shp-hh=HandToHand") and narrate each one.`);
+      continue;
+    }
+    const missing = info.labels.filter(l => info.kind === 'step'
+      ? !s.fields[`Voiceover-STEP-${l}`]
+      : !(s.fields[`Voiceover-CLICK-${l}`] || s.fields[`Voiceover-TAB-${l}`]));
+    if (missing.length) {
+      const fmt = info.kind === 'step' ? 'Voiceover-STEP-<N>' : 'Voiceover-CLICK-<Label>';
+      warn('VO', s, `Slot-${n} ("${id}") has ${missing.length} item(s) with no narration clip (${fmt}): ${missing.join(', ')}. Modality principle: the graphic/item is explained by voice, not by on-screen text.`);
+    }
+    // Redundancy check: a long body means the item is teaching by paragraph.
+    for (const l of info.labels) {
+      const bodyKey = info.kind === 'step' ? `Step-Body-${l}`
+        : id === 'cards' ? `Card-Bullets-${l}`
+        : id === 'hotspot' ? `Item-${l}-Body` : `Item-Body-${l}`;
+      const text = String(get(bodyKey) || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (text.length > MODALITY_BODY_MAX)
+        warn('MODALITY', s, `Slot-${n}-${bodyKey} is ${text.length} chars of on-screen text (max ${MODALITY_BODY_MAX}). Move the explanation into Voiceover-${info.kind === 'step' ? 'STEP' : 'CLICK'}-${l} and keep the body to key-word labels (Clark & Mayer: modality + redundancy).`);
+    }
+  }
+}
+
 const TEMPLATE_ALIAS = { 'tile-explore': 'card-explore' };
 // What the slide LOOKS like to a learner. For a v1/fixed slide that is its
 // template; for a layout slide it is the layout plus the components in it —
@@ -407,6 +540,8 @@ for (const s of slides) {
 for (const s of content) {
   const id = s.fields['Slide-ID'] || '';
   if (!/^1S/i.test(id)) continue; // standard content slides only
+  const layCap = LAYOUT_CAPABILITIES[String(s.fields['Layout-ID'] || '').toLowerCase()];
+  if (layCap && layCap.takesImage === false) continue; // canvas-full: the component is the visual
   const hasImagery = Object.keys(s.fields).some(k =>
     k === 'Image' || k === 'Image-File' || /^Card-Image/i.test(k) || /^Tile-Image/i.test(k));
   if (!hasImagery)
@@ -417,7 +552,7 @@ for (const s of content) {
 
 // ── Report ───────────────────────────────────────────────────────────────────
 console.log(`lint-storyboard: ${SB}`);
-console.log(`Slides: ${slides.length} (${content.length} content) — checks: TYPE slide type, SLOT layout/component wiring, S12 repeats, S11 pacing, IMG reuse, IMGP card prompts, IMG0 image coverage\n`);
+console.log(`Slides: ${slides.length} (${content.length} content) — checks: TYPE slide type, SLOT layout/component wiring, SHAPE/CAPACITY slot contract, VO per-item narration, MODALITY body length, S12 repeats, S11 pacing, IMG reuse, IMGP card prompts, IMG0 image coverage\n`);
 if (!findings.length) {
   console.log('✓ No findings. Storyboard passes all lint rules.');
   process.exit(0);

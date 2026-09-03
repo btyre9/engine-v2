@@ -2,10 +2,18 @@
   "id": "h5p",
   "name": "H5P Content",
   "kind": "h5p-wrapped",
-  "slotCompatibility": ["any"],
+  "slotCompatibility": [
+    "wide"
+  ],
   "defaultGating": "checklist",
-  "vendorScripts": ["../assets/vendor/h5p-standalone/main.bundle.js"],
+  "vendorScripts": [
+    "../assets/vendor/h5p-standalone/main.bundle.js"
+  ],
   "fields": {
     "H5P-Package": "Filename of a .h5p file in course/assets/h5p/, e.g. 'spike-truefalse.h5p'"
+  },
+  "slot": {
+    "minWidth": 1000,
+    "minHeight": 480
   }
 }

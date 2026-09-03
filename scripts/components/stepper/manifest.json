@@ -2,10 +2,20 @@
   "id": "stepper",
   "name": "Stepper (Required Sequence)",
   "kind": "hand-rolled",
-  "slotCompatibility": ["any"],
+  "slotCompatibility": [
+    "wide"
+  ],
   "defaultGating": "checklist",
   "fields": {
     "Step-Title-1..15": "Step title, stop at first gap.",
     "Step-Body-1..15": "Optional. Pipe-separated bullet points for that step's detail panel, e.g. 'Do this|Then this'."
+  },
+  "slot": {
+    "minWidth": 1000,
+    "minHeight": 440,
+    "maxItems": 15,
+    "maxTitleChars": 48,
+    "maxBullets": 4,
+    "maxBulletChars": 90
   }
 }

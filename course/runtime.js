@@ -2321,8 +2321,14 @@
           // narration exists but has not started (pendingAudioStart / autoplay
           // gating), which used to report 'not playing' and open the gate early.
           // What a gating slide needs to know is: is there narration still to come?
+          // A clip that failed to load (404 during preview, before Generate VO)
+          // never reaches .ended, but its .error is set. That is narration that
+          // will never come, so report it as done — otherwise every gating
+          // component stays locked and the slide cannot be previewed without
+          // audio (onAudioFailOpen already released Next for the same reason).
           var hasNarration = !!state.audio;
-          var narrationDone = !hasNarration || !!state.audio.ended;
+          var audioFailed = hasNarration && !!state.audio.error;
+          var narrationDone = !hasNarration || !!state.audio.ended || audioFailed;
           postPlayState(hasNarration && !narrationDone, narrationDone);
           break;
         }

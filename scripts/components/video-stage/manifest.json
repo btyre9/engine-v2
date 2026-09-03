@@ -2,7 +2,9 @@
   "id": "video-stage",
   "name": "Video Stage",
   "kind": "hand-rolled",
-  "slotCompatibility": ["any"],
+  "slotCompatibility": [
+    "wide"
+  ],
   "defaultGating": "checklist",
   "fields": {
     "Video-File": "Filename in course/assets/video/. If absent, renders a 'Video Coming Soon' placeholder instead of failing the build.",
@@ -13,5 +15,9 @@
     "Pause-Feedback-Correct-N": "Optional text shown after a correct answer.",
     "Pause-Feedback-Incorrect-N": "Optional text shown after an incorrect answer.",
     "Pause-At-N": "Optional. Seconds into the clip to pause and ask; if absent, asks when the clip ends."
+  },
+  "slot": {
+    "minWidth": 1100,
+    "minHeight": 540
   }
 }

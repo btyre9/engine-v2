@@ -50,6 +50,20 @@ const SYNC_PATHS = [
   'course/assets/css/dashboard.css',
   'course/video-prompt-builder.html', // Video Prompt Builder panel (opened from the dashboard)
 
+  // engine-v2 layout + component compiler (see LAYOUT-COMPONENT-REFERENCE.md)
+  'scripts/compile.js',
+  'scripts/check-overflow.js',
+  'scripts/layouts/',
+  'scripts/components/',
+  'scripts/fixed-slides/',
+  'scripts/lib/component-registry.js',
+  'scripts/lib/fixed-slide-tokens.js',
+  'scripts/lib/layout-capabilities.js',
+  'course/assets/js/sandbox-api.js',
+  'course/assets/js/audio-governor.js',
+  'LAYOUT-COMPONENT-REFERENCE.md',
+  'README.md',
+
   // Slide templates (all of them)
   'scripts/templates/',
 

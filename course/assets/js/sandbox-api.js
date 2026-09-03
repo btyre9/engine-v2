@@ -16,20 +16,34 @@
 (function (global) {
   'use strict';
 
+  // True when the slide is inside the player (course/index.html or the
+  // dashboard preview). False when opened directly in a tab or rendered
+  // headless — then there is nobody to answer our messages, and the slide
+  // must behave as if narration has already ended.
+  function hasPlayer() {
+    try { return window.parent && window.parent !== window; } catch (_) { return false; }
+  }
+
   function post(msg) {
     try { window.parent.postMessage(msg, '*'); } catch (_) { /* no parent (opened standalone) */ }
   }
 
   var narrationEndedCallbacks = [];
   var narrationIsDone = false;
+  var playerReplied = false;
+
+  function fireNarrationEnded() {
+    narrationIsDone = true;
+    var cbs = narrationEndedCallbacks;
+    narrationEndedCallbacks = [];
+    cbs.forEach(function (cb) { try { cb(); } catch (_) {} });
+  }
 
   window.addEventListener('message', function (e) {
     if (!e.data || typeof e.data.type !== 'string') return;
-    if (e.data.type === 'player-play-state' && e.data.ended) {
-      narrationIsDone = true;
-      var cbs = narrationEndedCallbacks;
-      narrationEndedCallbacks = [];
-      cbs.forEach(function (cb) { try { cb(); } catch (_) {} });
+    if (e.data.type === 'player-play-state') {
+      playerReplied = true;
+      if (e.data.ended) fireNarrationEnded();
     }
   });
 
@@ -59,6 +73,19 @@
     // "player-interaction-ended" reply (matched by id).
     playInteraction: function (src, id, opts) {
       opts = opts || {};
+      if (!hasPlayer()) {
+        // Standalone preview: play locally if the file exists, and report
+        // "ended" on finish OR failure so nothing waits on a missing clip.
+        var a; var settled = false;
+        var settle = function () { if (settled) return; settled = true; if (opts.onEnded) { try { opts.onEnded(); } catch (_) {} } };
+        try {
+          a = new Audio(src);
+          a.addEventListener('ended', settle);
+          a.addEventListener('error', settle);
+          a.play().catch(settle);
+        } catch (_) { settle(); }
+        return;
+      }
       if (opts.onEnded) {
         var handler = function (e) {
           if (e.data && e.data.type === 'player-interaction-ended' && e.data.id === id) {
@@ -106,5 +133,15 @@
   // Kick off a narration-state check immediately so onNarrationEnded()
   // resolves correctly even for a slide with no narration at all (the
   // player replies ended:true right away when state.audio is absent).
-  SandboxAPI.requestNarrationState();
+  if (hasPlayer()) {
+    SandboxAPI.requestNarrationState();
+    // The player answers synchronously. No answer at all within 1.5 s means the
+    // parent is not the player (dashboard slide preview, a test harness), so
+    // release the slide. A "playing" answer counts as an answer and keeps the
+    // lock — this never shortens real narration.
+    setTimeout(function () { if (!playerReplied && !narrationIsDone) fireNarrationEnded(); }, 1500);
+  } else {
+    // No player: nothing will ever narrate, so the slide is interactive at once.
+    setTimeout(fireNarrationEnded, 0);
+  }
 }(window));

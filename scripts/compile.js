@@ -109,6 +109,26 @@ function resolveAudioPaths(slideId) {
   };
 }
 
+// Per-item narration — the modality principle made mechanical. Every
+// Voiceover-CLICK-<Label>, Voiceover-TAB-<Label> and Voiceover-STEP-<N> field
+// on a slide resolves to a clip the VO pipeline already generates
+// (<SlideID>-<TRIGGER>-<Label>.mp3, see import-storyboard.js). The map is
+// handed to every component on the slide as data.audio so it can play the
+// item's clip on first open (api.playInteraction) and hold Next for the last
+// one (COURSE-RULES I7).
+function resolveItemAudio(slide, slideId) {
+  const sep = slideId.includes('_') ? '_' : '-';
+  const audio = { click: {}, tab: {}, step: {} };
+  for (const key of Object.keys(slide)) {
+    const m = key.match(/^Voiceover-(CLICK|TAB|STEP)-(.+)$/i);
+    if (!m || !String(slide[key]).trim()) continue;
+    const trigger = m[1].toUpperCase();
+    const label = m[2].trim();
+    audio[trigger.toLowerCase()][label] = `../assets/audio/vo/${slideId}${sep}${trigger}-${label}.mp3`;
+  }
+  return audio;
+}
+
 function escHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -187,6 +207,11 @@ async function main() {
 
   const registry = loadComponentRegistry(args.componentsDir);
   console.log(`Component registry: ${Object.keys(registry).join(', ') || '(none)'}\n`);
+
+  // Refresh every component's browser assets up front, not only for slides
+  // that get written: otherwise a CSS/JS-only component edit is invisible on
+  // an existing slide until --force.
+  for (const def of Object.values(registry)) ensureComponentAssetsCopied(def, args.componentsAssetsDir);
 
   fs.mkdirSync(path.resolve(args.slidesDir), { recursive: true });
   fs.mkdirSync(path.resolve(args.dataDir), { recursive: true });
@@ -308,7 +333,8 @@ async function main() {
 
       tokens[`SLOT_${slot.n}_COMPONENT`] = slot.component;
       tokens[`SLOT_${slot.n}_HTML`] = result.html || '';
-      const dataJson = JSON.stringify(result.data || {}).replace(/</g, '\\u003c');
+      const slotData = Object.assign({}, result.data || {}, { audio: resolveItemAudio(slide, slideId) });
+      const dataJson = JSON.stringify(slotData).replace(/</g, '\\u003c');
       mountCalls.push(
         `  ComponentRegistry['${slot.component}'].mount(` +
         `document.querySelector('[data-slot="${slot.n}"]'), ${dataJson}, SandboxAPI);`
@@ -357,6 +383,22 @@ async function main() {
   existing.quiz = existing.quiz || { final_quiz: { passing_score: 80, questions: [] } };
 
   fs.writeFileSync(dataPath, JSON.stringify(existing, null, 2) + '\n', 'utf8');
+
+  // ── kc-review.json — KC slide ID → [Review-Slide], same shape as
+  // generate-slides.js writes. The knowledge-check "Back to Review" button and
+  // audit-module's KC check both read this file; without it every KC audits as
+  // "no Review-Slide authored" even when the storyboard has one.
+  const kcReviewMap = {};
+  for (const slide of slides) {
+    const id = slide['Slide-ID'] || '';
+    if (failedIds.has(id)) continue;
+    if ((/^KC[_-]/i.test(id) || /^2KC\d{2}$/i.test(id)) && slide['Review-Slide']) {
+      kcReviewMap[id] = [String(slide['Review-Slide']).trim()];
+    }
+  }
+  const kcPath = path.resolve(args.dataDir, 'kc-review.json');
+  fs.writeFileSync(kcPath, JSON.stringify(kcReviewMap, null, 2) + '\n', 'utf8');
+  console.log(`\n✓ kc-review.json    (${Object.keys(kcReviewMap).length} KC slides)`);
   console.log(`
 ✓ course.data.json  (${existing.slides.length} slides`
     + (failedIds.size ? `, ${failedIds.size} omitted: ${Array.from(failedIds).join(', ')}` : '')

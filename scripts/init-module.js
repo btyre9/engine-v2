@@ -39,7 +39,7 @@ function usage() {
 init-module — stamp module identity across template files
 
 Required:
-  --code <XXnn>     Course code: two letters + 2+ digits, e.g. CC09 or HV02
+  --code <XXnn>     Course code: 2-3 letters + 2+ digits, e.g. CC09 or HVS01
   --title <text>    Human module title, e.g. "Listening Skills that Build Trust"
 
 Optional:
@@ -61,7 +61,7 @@ if (args.help || !args.code || !args.title) {
   process.exit(args.help ? 0 : 1);
 }
 
-if (!/^[A-Z]{2}\d{2,}$/i.test(args.code)) {
+if (!/^[A-Z]{2,3}\d{2,}$/i.test(args.code)) {
   console.error(`Error: --code must be two letters + 2+ digits, e.g. CC09 or HV02 (got: ${args.code})`);
   process.exit(1);
 }

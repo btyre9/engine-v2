@@ -143,6 +143,9 @@ output/
 .env
 *.zip
 
+# derived: compile.js re-stages scripts/components/*/component.{js,css} here on every run
+course/assets/components/
+
 # macOS junk
 .DS_Store
 ._*
@@ -158,5 +161,5 @@ try {
 console.log(`\nDone. Next steps:
   cd ${DEST}
   npm install            (or copy node_modules from another module)
-  Author storyboard/course.md, then: npm run generate-slides
+  Author storyboard/course.md, then: npm run compile
   To refresh engine files later: npm run sync-from-template   (pulls from ../engine)`);

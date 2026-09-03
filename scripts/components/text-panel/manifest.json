@@ -2,12 +2,20 @@
   "id": "text-panel",
   "name": "Text Panel",
   "kind": "hand-rolled",
-  "slotCompatibility": ["any"],
+  "slotCompatibility": [
+    "any"
+  ],
   "defaultGating": "none",
   "fields": {
     "Body-Text": "Required. Plain text body copy; blank-line-separated (\\n\\s*\\n) chunks become separate <p> paragraphs.",
     "Bullet-1..Bullet-10": "Optional. Rendered as a <ul> list, stop at first gap.",
     "Callout-Text": "Optional. Renders a highlighted callout block below the body/bullets.",
     "Callout-Label": "Optional, default 'Key Point'. Bold label shown above/beside Callout-Text."
+  },
+  "slot": {
+    "minWidth": 700,
+    "minHeight": 300,
+    "maxBullets": 6,
+    "maxBulletChars": 90
   }
 }

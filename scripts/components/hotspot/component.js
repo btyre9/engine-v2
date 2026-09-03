@@ -1,19 +1,22 @@
 /**
  * hotspot component — browser side.
  * Ported from engine/scripts/templates/hotspot.html's marker/popover
- * interaction and animated callout connector. Gating is simplified vs. the
- * original (which drove Next off per-hotspot click-audio finishing): this
- * version follows drag-match's sibling pattern — api.configureInteractions()
- * on mount with all labels, api.markInteraction(label) the first time a
- * hotspot is opened, and the stage stays visually locked (pulses off,
- * pointer-events off) until api.onNarrationEnded() fires, same as drag-match's
- * unlockZone(). The original's strict opened-in-order (.is-pending/.is-next)
- * enforcement is not ported — any hotspot is reachable once unlocked.
+ * interaction and animated callout connector. Gating follows drag-match's
+ * sibling pattern — api.configureInteractions() on mount with all labels,
+ * api.markInteraction(label) the first time a hotspot is opened, and the
+ * stage stays visually locked (pulses off, pointer-events off) until
+ * api.onNarrationEnded() fires. Any hotspot is reachable once unlocked.
+ *
+ * Narration (modality principle): Voiceover-CLICK-<Label> clips arrive as
+ * data.audio.click (built by compile.js). A marker's clip plays the first
+ * time it is opened; the clip that completes the set holds Next until it
+ * finishes (COURSE-RULES I7).
  */
 window.ComponentRegistry = window.ComponentRegistry || {};
 window.ComponentRegistry['hotspot'] = {
   mount: function (container, data, api) {
     var LABELS = data.labels || [];
+    var AUDIO = (data.audio && data.audio.click) || {};
     var stage = container.querySelector('.cmp-hotspot');
     if (!stage) return;
 
@@ -81,6 +84,9 @@ window.ComponentRegistry['hotspot'] = {
         visitedCount++;
         var marker = stage.querySelector('.hs-hotspot[data-hs="' + key + '"]');
         if (marker) marker.classList.add('visited');
+        var src = AUDIO[key];
+        var completes = visitedCount >= LABELS.length;
+        if (src) api.playInteraction(src, key, { pauseNarration: true, resumeNarration: false, lockNext: completes });
         api.markInteraction(key);
       }
     }

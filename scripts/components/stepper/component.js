@@ -3,12 +3,19 @@
  * Required-sequence interaction: gates Next until every step has been
  * viewed at least once (not necessarily in order — the learner may jump
  * around via the dot rail or the Previous/Next in-panel nav).
+ *
+ * Narration (modality principle): Voiceover-STEP-<N> clips arrive as
+ * data.audio.step (built by compile.js). A step's clip plays the first time
+ * it is shown; step 1 is on screen from the start, so its clip plays when the
+ * entry narration ends. The clip that completes the set holds Next until it
+ * finishes (COURSE-RULES I7).
  */
 window.ComponentRegistry = window.ComponentRegistry || {};
 window.ComponentRegistry['stepper'] = {
   mount: function (container, data, api) {
     var STEPS = data.steps || [];
     var TOTAL = STEPS.length;
+    var AUDIO = (data.audio && data.audio.step) || {};
 
     var rail = container.querySelector('#stp-rail');
     var panelNum = container.querySelector('#stp-panel-num');
@@ -18,14 +25,8 @@ window.ComponentRegistry['stepper'] = {
     var nextBtn = container.querySelector('#stp-next-btn');
 
     var visited = {};
+    var visitedCount = 0;
     var currentIndex = 0;
-
-    function stepById(id) {
-      for (var i = 0; i < STEPS.length; i++) {
-        if (STEPS[i].id === id) return STEPS[i];
-      }
-      return null;
-    }
 
     function renderDetail(index) {
       var step = STEPS[index];
@@ -52,14 +53,26 @@ window.ComponentRegistry['stepper'] = {
       if (nextBtn) nextBtn.disabled = index === STEPS.length - 1;
     }
 
+    function narrate(step) {
+      var src = AUDIO[String(step.n)];
+      if (!src) return;
+      var completes = visitedCount >= TOTAL;
+      api.playInteraction(src, step.id, { pauseNarration: true, resumeNarration: false, lockNext: completes });
+    }
+
+    function markVisited(step, playClip) {
+      if (visited[step.id]) return;
+      visited[step.id] = true;
+      visitedCount++;
+      if (playClip) narrate(step);
+      api.markInteraction(step.id);
+    }
+
     function visit(index) {
       var step = STEPS[index];
       if (!step) return;
       renderDetail(index);
-      if (!visited[step.id]) {
-        visited[step.id] = true;
-        api.markInteraction(step.id);
-      }
+      markVisited(step, true);
     }
 
     if (rail) {
@@ -67,8 +80,8 @@ window.ComponentRegistry['stepper'] = {
         var dot = e.target.closest('.stp-dot');
         if (!dot) return;
         var n = parseInt(dot.getAttribute('data-step'), 10);
-        var idx = STEPS.findIndex ? STEPS.findIndex(function (s) { return s.n === n; })
-          : (function () { for (var i = 0; i < STEPS.length; i++) if (STEPS[i].n === n) return i; return -1; }());
+        var idx = -1;
+        for (var i = 0; i < STEPS.length; i++) if (STEPS[i].n === n) { idx = i; break; }
         if (idx >= 0) visit(idx);
       });
     }
@@ -86,9 +99,9 @@ window.ComponentRegistry['stepper'] = {
 
     if (TOTAL) {
       renderDetail(0);
-      visited[STEPS[0].id] = true;
       api.configureInteractions(STEPS.map(function (s) { return s.id; }), { lockNextUntilComplete: true });
-      api.markInteraction(STEPS[0].id);
+      markVisited(STEPS[0], false);          // step 1 is on screen already
+      api.onNarrationEnded(function () { narrate(STEPS[0]); });
     }
   }
 };

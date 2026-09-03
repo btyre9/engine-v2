@@ -79,7 +79,7 @@
 }
 
 .stp-panel-num {
-  font-size: 11px;
+  font-size: 16px;
   font-weight: var(--pds-font-weight-bold);
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -141,7 +141,7 @@
   border: 1.5px solid rgba(255,255,255,0.12);
   background: #191921;
   color: rgba(255,255,255,0.80);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: var(--pds-font-weight-semibold);
   padding: 10px 18px;
   border-radius: 6px;

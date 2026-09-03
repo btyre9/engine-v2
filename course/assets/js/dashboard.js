@@ -2953,7 +2953,7 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
         (layoutsData.layouts || []).forEach((l) => {
           const opt = document.createElement('option');
           opt.value = 'layout:' + l.id;
-          opt.textContent = `${l.name} (${l.imageRatio})`;
+          opt.textContent = l.imageRatio ? `${l.name} (${l.imageRatio})` : `${l.name} (no image)`;
           layoutGroup.appendChild(opt);
         });
         typeSelect.appendChild(layoutGroup);

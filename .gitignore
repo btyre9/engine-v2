@@ -17,7 +17,13 @@ course/data/tts_script.csv
 # scripts/compile.js from storyboard/course.md; the engine repo itself holds no
 # module content, so the only copies here are scratch from test compiles.
 course/data/course.data.json
+course/data/kc-review.json
 course/slides/
+
+# QA output (check-overflow / audit reports, headless-Chrome profiles) and the
+# dashboard's storyboard backups — scratch, regenerated on every run.
+review/
+storyboard/.backups/
 
 # Build artifacts of the layout+component compiler (scripts/compile.js) —
 # regenerated from scripts/components/*/component.{js,css} on every compile,

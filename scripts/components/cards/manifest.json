@@ -2,7 +2,9 @@
   "id": "cards",
   "name": "Explore Cards",
   "kind": "hand-rolled",
-  "slotCompatibility": ["any"],
+  "slotCompatibility": [
+    "wide"
+  ],
   "defaultGating": "none",
   "fields": {
     "Card-Order": "Required — comma-separated list of Labels defining which cards exist and their order, e.g. 'Alpha, Beta, Gamma'",
@@ -10,5 +12,13 @@
     "Card-Sig-<Label>": "Small signature/eyebrow text above the title (optional, falls back to the label)",
     "Card-Bullets-<Label>": "Pipe-separated bullet list shown when the card is expanded (optional)",
     "Card-Image-<Label>": "Background image filename, resolved to ../assets/images/<file> (optional; onerror hides the image if missing)"
+  },
+  "slot": {
+    "minWidth": 1100,
+    "minHeight": 540,
+    "maxItems": 4,
+    "maxTitleChars": 40,
+    "maxBulletChars": 70,
+    "maxBullets": 4
   }
 }

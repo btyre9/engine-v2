@@ -49,8 +49,14 @@ so treat the ratio column as a requirement on the art you commission.
 | `rail-media-left` | Rail — Media Left | 9:16 | left rail | 1 |
 | `tile-media-square` | Tile — Media Square | 1:1 | inset tile | 1 |
 | `frame-media-square` | Frame — Media Square | 1:1 | centered frame | 1 |
+| `canvas-full` | Canvas — Full Stage | none | no image region | 1 |
 
-**All eight layouts render exactly one slot today.** `compile.js` reads
+`canvas-full` is the exception to the mandatory image region: it has none. The
+component in slot 1 is the visual — use it for `inline-widget` animations and
+any board that needs the whole stage. Lint's IMG0 check and the dashboard's
+Adjust-Image tool skip it (`takesImage: false` in `lib/layout-capabilities.js`).
+
+**All nine layouts render exactly one slot today.** `compile.js` reads
 `Slot-1-Component` through `Slot-6-Component`, so the pipeline is ready for
 multi-slot layouts, but no layout has a second `data-slot` yet. Declaring
 `Slot-2-Component` compiles without error and the component is dropped from the
@@ -85,6 +91,7 @@ write *after* that prefix.
 | `drag-match` | Drag to Match | hand-rolled | checklist | 3 |
 | `h5p` | H5P Content | h5p-wrapped | checklist | 1 |
 | `hotspot` | Hotspot Markers | hand-rolled | checklist | 7 |
+| `inline-widget` | Inline Widget (HTML/CSS fragment) | hand-rolled | checklist | 2 |
 | `multiple-choice` | Multiple Choice | hand-rolled | checklist | 2 |
 | `stepper` | Stepper (Required Sequence) | hand-rolled | checklist | 2 |
 | `tabs` | Tab Deck | hand-rolled | checklist | 3 |
@@ -104,6 +111,73 @@ pairs with `Item-Body-Listen` and `Item-Body-Confirm`. Labels are also how VO
 clips attach (`Voiceover-CLICK-Listen`), so keep them short and stable.
 
 ---
+
+## The slot contract (fit and legibility)
+
+Any component must drop into any compatible layout and stay legible. Three
+rules make that true:
+
+1. **The slot is a box of known size.** Each layout's slot was measured at
+   1920×920 with a one-line title and is recorded as `slot: { w, h }` in
+   `lib/layout-capabilities.js` (`node scripts/check-overflow.js --measure`
+   re-measures after a CSS change).
+
+   | Layout | Slot box |
+   |---|---|
+   | `canvas-full` | 1720 × 679 |
+   | `stage-media-bg` | 1720 × 659 |
+   | `banner-media-top` | 1720 × 460 |
+   | `frame-media-square` | 1720 × 347 |
+   | `rail-media-left/right` | 1324 × 643 |
+   | `tile-media-square` | 1212 × 659 |
+   | `split-media-left/right` | 911 × 655 |
+
+2. **Text size is fixed; content flexes.** Body copy uses the `md` token
+   (about 21 px on the canvas), every label, badge, eyebrow and button is at
+   least **16 px**. A component never shrinks its type to fit a narrow slot.
+3. **The component declares what it needs.** `manifest.json` carries
+   `slot: { minWidth, minHeight, itemHeight, reservedHeight, maxItems,
+   maxTitleChars, maxItemChars, maxBullets, maxBulletChars }`.
+
+`npm run lint-storyboard` compares 1 and 3 per slide: **SHAPE** flags a
+component in a slot smaller than its minimum and lists the layouts that fit;
+**CAPACITY** flags more items than the slot holds at fixed type size, and
+titles, choices, match pairs or bullets over their character limits.
+
+`npm run check-overflow` (or `npm run audit:render`) then measures the real
+thing: it renders each compiled slide in headless Chrome and reports
+**OVERFLOW** (content taller than its clipped box, or a box past the canvas)
+and **TYPE** (visible text under 16 px). Needs Chrome; set `CHROME_PATH` if it
+is not in the default location.
+
+## Per-item narration (modality principle)
+
+Clark & Mayer's modality principle is a hard rule here: a graphic or an
+explore item is explained by **voice**, and on-screen text is limited to short
+labels. Every item in an explore component therefore carries its own clip,
+written as a slide-level field:
+
+| Component | Field per item | Clip file |
+|---|---|---|
+| `accordion`, `tabs`, `carousel` | `Voiceover-CLICK-<Label>` (or `Voiceover-TAB-<Label>`) | `<SlideID>-CLICK-<Label>.mp3` |
+| `cards`, `hotspot` | `Voiceover-CLICK-<Label>` | `<SlideID>-CLICK-<Label>.mp3` |
+| `stepper` | `Voiceover-STEP-<N>` | `<SlideID>-STEP-<N>.mp3` |
+| `inline-widget` | `Slot-N-Option-Labels: id=Label, …` then `Voiceover-CLICK-<Label>` | `<SlideID>-CLICK-<Label>.mp3` |
+
+`import-storyboard --md` and `generate-vo` already produce these clips.
+`compile.js` resolves them into `data.audio` for every component on the slide.
+Behaviour is the same everywhere: the component is locked until entry
+narration ends, an item's clip plays the first time it is opened
+(`api.playInteraction`, narration paused), every item must be opened before
+Next unlocks, and the clip that completes the set holds Next until it finishes
+(COURSE-RULES I7). Items already on screen at start (tab 1, step 1, carousel
+card 1) count as visited and their clip plays when the entry narration ends.
+`accordion`, `cards` and `carousel` gate Next only when at least one item has a
+clip; with no clips they remain browse-only.
+
+`npm run lint-storyboard` enforces it: **VO** flags any item without a clip,
+**MODALITY** flags an item body over 280 characters of visible text. `npm run
+audit` reports missing clip files and captions per item.
 
 ## Component field reference
 
@@ -170,6 +244,30 @@ kind: hand-rolled · gating: checklist
 | `Item-<Label>-Title` | Popover heading (optional, falls back to the label) |
 | `Item-<Label>-Eyebrow` | Small category label above the popover title (optional) |
 | `Item-<Label>-Side` | Popover open side, 'left'|'right' (optional; auto-derived from X position when omitted) |
+
+### `inline-widget` — Inline Widget (HTML/CSS fragment)
+
+kind: hand-rolled · gating: checklist
+
+Hosts an interactive figure lifted verbatim from a PCNA eManual HTML source:
+hidden radio inputs, label buttons, an inline SVG, and CSS sibling selectors
+plus `@keyframes` that animate it. The fragment needs no JavaScript of its own.
+`component.js` adds the player wiring (narration lock, `markInteraction` per
+gated radio) and fits the `*-stage` element to the right-hand region at the
+SVG's viewBox aspect ratio. Pair it with `canvas-full`.
+
+| Field (prefix with `Slot-N-`) | Meaning |
+|---|---|
+| `Widget-File` | Required. Fragment in `course/assets/widgets/` — a `<style>` block (the source rules for that widget's class prefix, plus its `@keyframes`) followed by the source `<figure>`. `<figcaption>` and `<?xml ?>` are stripped at build |
+| `Gate-Options` | Optional. Comma-separated radio `id`s the learner must select before Next unlocks. Default: every radio with a visible label. Use it to exclude overview/replay controls (e.g. `aff-all`, `afr-play`) |
+
+Building a fragment from a source HTML: extract the `<figure>` that contains
+the radios; collect every CSS rule whose selector mentions the widget's class
+prefix (e.g. `shp-`, `aff-`) and every `@keyframes <prefix>_*`; write
+`<style>…</style>` + figure to one file. The eManual design variables the rules
+use (`--canvas`, `--primary`, `--sp-*`, `--t-*`, `--ease`, `--ease-wave`, …)
+are re-bound to PDS tokens in `component.css` under `.cmp-widget`. Do not reuse
+slide-base's `.is-locked` inside a component — it dims the whole subtree to 40%.
 
 ### `multiple-choice` — Multiple Choice
 

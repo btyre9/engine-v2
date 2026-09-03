@@ -2,11 +2,21 @@
   "id": "drag-match",
   "name": "Drag to Match",
   "kind": "hand-rolled",
-  "slotCompatibility": ["any"],
+  "slotCompatibility": [
+    "wide"
+  ],
   "defaultGating": "checklist",
   "fields": {
     "Match-Col-Left": "Left column header (optional, default 'Term')",
     "Match-Col-Right": "Right column header (optional, default 'Match')",
     "Match-1..12": "Pipe-separated 'left term | right definition' pairs, stop at first gap"
+  },
+  "slot": {
+    "minWidth": 1100,
+    "minHeight": 440,
+    "itemHeight": 82,
+    "reservedHeight": 90,
+    "maxItems": 6,
+    "maxItemChars": 60
   }
 }

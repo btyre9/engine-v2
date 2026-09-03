@@ -1,0 +1,18 @@
+{
+  "id": "inline-widget",
+  "name": "Inline Widget (HTML/CSS fragment)",
+  "kind": "hand-rolled",
+  "slotCompatibility": [
+    "wide"
+  ],
+  "defaultGating": "checklist",
+  "fields": {
+    "Widget-File": "Required. Filename of a self-contained HTML fragment in course/assets/widgets/ — a <style> block plus one <figure> whose radio inputs drive CSS-only state/animation (the PCNA eManual widget pattern). Lifted verbatim from the source HTML.",
+    "Gate-Options": "Optional. Comma-separated radio input ids the learner must select before Next unlocks, e.g. 'shp-hh, shp-hf, shp-ar'. Default: every radio in the fragment that has a visible <label>.",
+    "Option-Labels": "Optional. Maps radio ids to storyboard labels for per-option narration, e.g. 'shp-hh=HandToHand, shp-hf=HandToFoot'. Each label then takes a Voiceover-CLICK-<Label> clip on the slide (modality principle)."
+  },
+  "slot": {
+    "minWidth": 1500,
+    "minHeight": 600
+  }
+}

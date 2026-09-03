@@ -1,20 +1,24 @@
 /**
  * tabs component — browser side.
- * Visual/gating pattern ported from engine/scripts/templates/tab-panel.html's
- * numbered pill tabs + "visited" checkmark + lock-until-all-visited gating,
- * minus the per-tab audio-clip mechanism (tab-panel.html plays a VO clip per
- * tab via sandbox-play-interaction; there's no equivalent per-item audio
- * field convention in engine-v2 yet, so this just gates on "opened").
- * Tab bar is locked (dimmed, inert) until narration ends, same as
- * tab-panel.html's is-locked class + INTRO-VO-ended unlock.
+ * Numbered pill tabs + "visited" checkmark + lock-until-all-visited gating,
+ * ported from engine/scripts/templates/tab-panel.html. Tab bar is locked
+ * (dimmed, inert) until entry narration ends.
+ *
+ * Narration (modality principle): Voiceover-TAB-<Label> / Voiceover-CLICK-<Label>
+ * clips arrive as data.audio (built by compile.js). Each tab's clip plays on
+ * its first visit. Tab 1 is on screen from the start, so its clip plays when
+ * the entry narration ends. The clip that completes the set holds Next until
+ * it finishes (COURSE-RULES I7).
  */
 window.ComponentRegistry = window.ComponentRegistry || {};
 window.ComponentRegistry['tabs'] = {
   mount: function (container, data, api) {
     var ITEMS = data.items || [];
+    var AUDIO = Object.assign({}, (data.audio && data.audio.tab) || {}, (data.audio && data.audio.click) || {});
     var tabsEl = container.querySelector('#tb-tabs');
     var stageEl = container.querySelector('#tb-stage');
     var visited = {};
+    var visitedCount = 0;
 
     ITEMS.forEach(function (item, i) {
       var btn = document.createElement('button');
@@ -42,6 +46,23 @@ window.ComponentRegistry['tabs'] = {
     var tabButtons = tabsEl.querySelectorAll('.tb-tab');
     var panels = stageEl.querySelectorAll('.tb-panel');
 
+    function narrate(id) {
+      var src = AUDIO[id];
+      if (!src) return;
+      var completes = visitedCount >= ITEMS.length;
+      api.playInteraction(src, id, { pauseNarration: true, resumeNarration: false, lockNext: completes });
+    }
+
+    function markVisited(id, playClip) {
+      if (visited[id]) return;
+      visited[id] = true;
+      visitedCount++;
+      var tabBtn = tabsEl.querySelector('.tb-tab[data-id="' + id + '"]');
+      if (tabBtn) tabBtn.classList.add('visited');
+      if (playClip) narrate(id);
+      api.markInteraction(id);
+    }
+
     function selectTab(id) {
       for (var i = 0; i < tabButtons.length; i++) {
         var on = tabButtons[i].getAttribute('data-id') === id;
@@ -51,12 +72,7 @@ window.ComponentRegistry['tabs'] = {
       for (var j = 0; j < panels.length; j++) {
         panels[j].classList.toggle('is-active', panels[j].getAttribute('data-id') === id);
       }
-      if (!visited[id]) {
-        visited[id] = true;
-        var tabBtn = tabsEl.querySelector('.tb-tab[data-id="' + id + '"]');
-        if (tabBtn) tabBtn.classList.add('visited');
-        api.markInteraction(id);
-      }
+      markVisited(id, true);
     }
 
     tabsEl.addEventListener('click', function (e) {
@@ -85,22 +101,16 @@ window.ComponentRegistry['tabs'] = {
       list[next].focus();
     });
 
-    function unlockTabs() {
-      tabsEl.classList.remove('is-locked');
-    }
-
     api.configureInteractions(ITEMS.map(function (it) { return it.id; }), { lockNextUntilComplete: true });
 
-    // First tab's content is visible by default (no click needed to see it),
-    // so count it as visited immediately — otherwise the learner could never
-    // "open" tab 1 (clicking it again is a no-op) and Next would never unlock.
-    if (ITEMS.length) {
-      visited[ITEMS[0].id] = true;
-      var firstBtn = tabsEl.querySelector('.tb-tab[data-id="' + ITEMS[0].id + '"]');
-      if (firstBtn) firstBtn.classList.add('visited');
-      api.markInteraction(ITEMS[0].id);
-    }
+    // Tab 1's content is visible from the start (no click needed to see it),
+    // so it counts as visited immediately — otherwise the learner could never
+    // "open" it and Next would never unlock. Its clip waits for narration end.
+    if (ITEMS.length) markVisited(ITEMS[0].id, false);
 
-    api.onNarrationEnded(unlockTabs);
+    api.onNarrationEnded(function () {
+      tabsEl.classList.remove('is-locked');
+      if (ITEMS.length) narrate(ITEMS[0].id);
+    });
   }
 };

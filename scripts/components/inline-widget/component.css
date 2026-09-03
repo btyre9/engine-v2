@@ -1,0 +1,65 @@
+/* inline-widget — hosts a PCNA eManual interactive figure inside a slide.
+   The fragment's own CSS (bundled in the fragment file) uses the eManual's
+   design variables; they are re-bound here to PDS tokens so the widget reads
+   as part of the dark slide. Everything is scoped under .cmp-widget.
+   NOTE: do not reuse slide-base.css's `.is-locked` here — it forces the whole
+   subtree to 40% opacity. The lock class is `is-widget-locked`. */
+
+.cmp-widget {
+  /* eManual variable names → PDS values */
+  --sp-xs: 4px; --sp-sm: 8px; --sp-md: 16px; --sp-lg: 32px; --sp-xl: 48px;
+  --sp-fl-md: 24px; --sp-fl-lg: 40px;
+  --t-xs: var(--pds-font-size-xs); --t-sm: var(--pds-font-size-sm); --t-md: var(--pds-font-size-md);
+  --leading: 1.5em;
+  --hairline: var(--pds-border);
+  --canvas: #FFFFFF;                      /* SVG artwork is drawn for a light stage */
+  --surface: var(--pds-bg-surface);
+  --primary: var(--pds-accent);
+  --focus: var(--pds-accent);
+  --success: var(--pds-success);
+  --contrast-higher: #1A1A1E;             /* pill text on the light pill */
+  --contrast-medium: var(--pds-text-secondary);
+  --ease: cubic-bezier(.25,.1,.25,1);
+  --ease-wave: cubic-bezier(.15,.75,.3,1);
+  --r-sm: var(--pds-radius-sm); --r-lg: var(--pds-radius-lg);
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  color: var(--pds-text-primary);
+  font-family: var(--pds-font-family);
+}
+
+/* Layout: the fragment's <figure> keeps its flat sibling order (the CSS
+   `input:checked ~ .x-stage` selectors depend on it). Controls and legend
+   flow down the left column; the *-stage element is lifted out and fitted to
+   the right-hand region by component.js (aspect ratio from the SVG viewBox).
+   The absolute rules below are the no-JS fallback. */
+.cmp-widget > figure {
+  position: relative; flex: 1; min-height: 0; height: 100%; margin: 0;
+  display: block;
+  /* the source's column helpers (.f-half, .f-halfcol-r, floats) must not apply here */
+  width: 100% !important; max-width: none !important; float: none !important; padding: 0 !important;
+}
+.cmp-widget > figure > * { width: var(--widget-left, 36%); box-sizing: border-box; }
+.cmp-widget > figure > [class$="-stage"] {
+  position: absolute; left: calc(var(--widget-left, 36%) + 40px); right: 0; top: 0; bottom: 0;
+  width: auto; margin: 0 !important; padding: 16px !important; box-sizing: border-box;
+  border-radius: var(--pds-radius-md); overflow: hidden;
+}
+.cmp-widget > figure > [class$="-stage"] > svg {
+  width: 100% !important; height: 100% !important; max-height: none !important; display: block;
+}
+
+/* Hidden state inputs stay focusable for keyboards but never render. */
+.cmp-widget > figure > input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; pointer-events: none; }
+
+/* Legend / notes read in slide text colour. */
+.cmp-widget p, .cmp-widget [class$="-legend"], .cmp-widget [class$="-seqnote"] {
+  color: var(--pds-text-secondary); font-size: var(--pds-font-size-md); line-height: 1.5;
+}
+.cmp-widget label { font-family: var(--pds-font-family); }
+.cmp-widget label.visited::after { content: ' \2713'; opacity: .7; }
+
+/* Locked until narration ends (COURSE-RULES I1). */
+.cmp-widget.is-widget-locked label { cursor: default; opacity: .55; }
+
+/* Numbered badges inside rail labels (<b>1</b>) must stay legible on both pill states. */
+.cmp-widget label b { color: inherit !important; margin-right: .35em; }

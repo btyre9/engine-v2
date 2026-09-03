@@ -178,6 +178,39 @@ for (const s of slides) {
 }
 
 // ── HTML: compiled slides ────────────────────────────────────────────────────
+// ── VO: per-item clips (Voiceover-CLICK/TAB/STEP) must exist as files ────────
+for (const s of slides) {
+  const id = s.fields['Slide-ID'];
+  if (!id) continue;
+  const sep = id.includes('_') ? '_' : '-';
+  for (const key of Object.keys(s.fields)) {
+    const m = key.match(/^Voiceover-(CLICK|TAB|STEP)-(.+)$/i);
+    if (!m || !String(s.fields[key]).trim()) continue;
+    const file = `${id}${sep}${m[1].toUpperCase()}-${m[2].trim()}.mp3`;
+    if (!exists(path.join(VO_DIR, file))) add(id, 'VO', 'error', `item narration missing: ${file} — run Generate VO`);
+    else if (!exists(path.join(CAPTIONS_DIR, file.replace(/\.mp3$/i, '.vtt')))) add(id, 'VTT', 'warn', `caption missing: ${file.replace(/\.mp3$/i, '.vtt')} — run Generate Captions`);
+  }
+}
+
+// ── OVERFLOW / TYPE (opt-in, --render): measure the compiled slides in Chrome ─
+// Lint predicts fit; this measures it. scripts/check-overflow.js renders every
+// slide at 1920x920 and reports clipped boxes and text under the 16 px floor.
+if (process.argv.includes('--render')) {
+  try {
+    const { execFileSync } = require('child_process');
+    const out = execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'check-overflow.js'), '--json'],
+      { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60 * 1000 });
+    const results = JSON.parse(out.trim().split('\n').pop());
+    for (const r of results) {
+      if (r.error) { add(r.slide, 'RENDER', 'warn', `could not render: ${r.error}`); continue; }
+      for (const i of r.issues || []) add(r.slide, 'OVERFLOW', 'error', `${i.clipped ? `content ${i.scrollH}px in a ${i.clientH}px box` : 'box extends past the canvas'} - <${i.tag} class="${i.cls}"> "${i.text}"`);
+      for (const t of r.small || []) add(r.slide, 'TYPE', 'warn', `${t.px}px text is under the 16px floor - <${t.tag} class="${t.cls}"> "${t.text}"`);
+    }
+  } catch (e) {
+    add('(module)', 'RENDER', 'warn', `check-overflow did not run: ${String(e.message || e).split('\n')[0]}`);
+  }
+}
+
 const dataJson = exists(DATA_FILE) ? JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) : null;
 const declared = new Set(slides.map(s => s.fields['Slide-ID']).filter(Boolean));
 for (const id of declared) {
