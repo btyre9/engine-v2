@@ -177,11 +177,19 @@
               <select class="layout-picker-select" id="layout-picker-type" disabled>
                 <option value="">Select a slide…</option>
               </select>
+              <p class="layout-picker-status lp-layout-info" id="layout-picker-layout-info"></p>
+
+              <div id="layout-picker-figure-row" hidden>
+                <label class="layout-picker-label" for="layout-picker-figure-width">Figure-Width cap (px, optional — icons and symbols; never upscales)</label>
+                <input class="layout-picker-field-input" id="layout-picker-figure-width" type="number" min="120" max="1720" step="10" placeholder="native">
+              </div>
 
               <div id="layout-picker-component-row" hidden>
-                <label class="layout-picker-label" for="layout-picker-component">Component</label>
+                <label class="layout-picker-label" for="layout-picker-component">Component (slot 1)</label>
                 <select class="layout-picker-select" id="layout-picker-component"></select>
               </div>
+
+              <p class="lp-fit" id="layout-picker-fit" hidden></p>
 
               <div id="layout-picker-fields"></div>
 
@@ -517,6 +525,25 @@
       padding: 6px 9px;
     }
     .layout-picker-field-textarea { min-height: 52px; resize: vertical; }
+    /* Layout & Component editor — items, counters, fit line */
+    .lp-layout-info { margin: 2px 0 0; min-height: 0; }
+    .lp-fit { margin: 6px 0 0; padding: 6px 8px; border-radius: 6px; font-size: 11px; line-height: 1.4;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--pds-text-secondary, rgba(255,255,255,0.7)); }
+    .lp-fit.ok { border-color: rgba(46,204,113,0.35); }
+    .lp-fit.warn { border-color: rgba(213,0,28,0.55); color: #ff8a8a; }
+    .lp-section { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .lp-section-title { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pds-text-secondary, rgba(255,255,255,0.55)); margin-top: 4px; }
+    .lp-item { border: 1px solid rgba(255,255,255,0.09); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; background: rgba(255,255,255,0.02); }
+    .lp-item-head { display: flex; align-items: center; gap: 6px; }
+    .lp-item-num { font-size: 11px; font-weight: 700; color: var(--pds-accent, #d5001c); letter-spacing: 0.1em; flex-shrink: 0; min-width: 22px; }
+    .lp-item-label { flex: 1; min-width: 0; }
+    .lp-item-btn { appearance: none; border: 1px solid rgba(255,255,255,0.14); background: transparent; color: inherit; border-radius: 4px;
+      width: 24px; height: 24px; font-size: 12px; line-height: 1; cursor: pointer; flex-shrink: 0; }
+    .lp-item-btn:hover { border-color: rgba(255,255,255,0.4); }
+    .lp-field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .lp-counter { font-size: 10px; color: var(--pds-text-secondary, rgba(255,255,255,0.45)); white-space: nowrap; }
+    .lp-counter.over { color: #ff8a8a; font-weight: 700; }
+    .lp-add { align-self: flex-start; margin-top: 2px; }
     .layout-picker-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
     .layout-picker-status { font-size: 11px; color: var(--pds-text-secondary, rgba(255,255,255,0.5)); }
 
@@ -659,6 +686,8 @@
     .assistant-textarea:focus { outline: none; border-color: var(--pds-accent, #D5001C); }
     .assistant-textarea:disabled { opacity: 0.5; cursor: not-allowed; }
   </style>
+
+  <script src="assets/js/slot-editor-core.js"></script>
 
   <script src="assets/js/dashboard.js"></script>
 </body>

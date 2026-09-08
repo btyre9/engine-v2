@@ -47,6 +47,8 @@ const SYNC_PATHS = [
   'scripts/preflight-palms.py',      // PALMS import-gate checks; dashboard shells out to it --json
   'course/dashboard.html',
   'course/assets/js/dashboard.js',
+  'course/assets/js/slot-editor-core.js', // Layout & Component editor: pure read/write half (window.SlotEditorCore)
+  'scripts/test-slot-editor-core.js',     // its round-trip test against storyboard/course.md
   'course/assets/css/dashboard.css',
   'course/video-prompt-builder.html', // Video Prompt Builder panel (opened from the dashboard)
 

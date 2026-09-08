@@ -24,6 +24,7 @@
     "hub": "node scripts/hub-server.js",
     "audit": "node scripts/audit-module.js",
     "audit:render": "node scripts/audit-module.js --render",
+    "test:slot-editor": "node scripts/test-slot-editor-core.js",
     "check-overflow": "node scripts/check-overflow.js"
   },
   "devDependencies": {

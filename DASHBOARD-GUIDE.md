@@ -103,6 +103,40 @@ On the **Storyboard** tab:
   refreshes the preview** so baked-in changes — like `learning-objectives` VO cue
   times — show immediately. With it off, you must compile manually (Section 10).
 
+## 6a. Layout & Component editor (engine-v2 slides)
+
+In the **Slide** tab, the **Layout & Component** box edits the selected slide
+without touching the markdown:
+
+1. **Slide Type** — a fixed slide type (hero, objectives, knowledge check,
+   quiz, score) or a layout. Layouts are grouped: *Figure layouts* show a
+   source image whole (`figure-media-right/left/top`, `figure-full`), *Media
+   layouts* crop a photo into a fixed region, *No image* layouts give the
+   component the whole stage (`canvas-full`, `canvas-column`).
+2. The line under it reports the **slot box** the layout leaves for the
+   component and, for figure layouts, how large the slide's image is shown
+   against its own pixels. **Figure-Width** caps an icon or symbol so it does
+   not dominate; it never upscales.
+3. **Component** — what fills slot 1. The **fit line** says whether it fits
+   (`✓ Accordion needs 600×380 · holds 7 items`) or which layouts would
+   (`✖ … Fits on: canvas-full, canvas-column`). This is the same arithmetic
+   `npm run lint-storyboard` applies, shown before you save.
+4. **Fields** — every field the component has. Flat fields first; then
+   **Items** for label-keyed components (accordion, tabs, cards, hotspot,
+   image-pair, figure-gallery, widget options) with add / remove / reorder,
+   the item's fields, and its **Narration** clip (`Voiceover-CLICK-<Label>`);
+   then numbered **rows** for steps, choices, matches and bullets (steps also
+   carry `Voiceover-STEP-N`). Counters show characters against the
+   manifest limits; a red counter is a lint CAPACITY finding waiting to
+   happen. Bodies count against the 280-character modality rule.
+5. **Apply** writes the fields into `storyboard/course.md`, saves, recompiles
+   that slide and reloads the preview. Switching component rewrites the
+   slot's fields; the slide's title, instruction, image and INTRO narration
+   are left alone (edit those in the storyboard editor or with Set Image).
+
+Labels are PascalCase and unique per slide; the editor normalises what you
+type ("hand to hand" → `HandToHand`) because the label names the clip file.
+
 ## 7. Preview slides
 
 - Pick a slide in the **stage control bar** dropdown.

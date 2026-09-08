@@ -415,9 +415,64 @@ const server = http.createServer((req, res) => {
       id,
       name: registry[id].manifest.name || id,
       fields: registry[id].manifest.fields || {},
+      slot: registry[id].manifest.slot || {},
+      kind: registry[id].manifest.kind || 'hand-rolled',
+      defaultGating: registry[id].manifest.defaultGating || 'none',
     }));
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ components }));
+    return;
+  }
+
+  // GET /api/slot-fit?layout=&component=&image=&figureWidth=&items=
+  //   -> { slot:{w,h}|null, hasSlot, figure:{w,h,pct}|null, need:{minWidth,minHeight}|null,
+  //        fits, holds, alternatives:[layoutId…] }
+  if (pathname === '/api/slot-fit' && req.method === 'GET') {
+    try {
+      const { LAYOUT_CAPABILITIES } = require('./lib/layout-capabilities');
+      const { figureFit, isFigureLayout } = require('./lib/figure-fit');
+      const { imageDims } = require('./lib/image-dims');
+      const { loadComponentRegistry } = require('./lib/component-registry');
+      const q = url.searchParams;
+      const layout = String(q.get('layout') || '').toLowerCase();
+      const component = String(q.get('component') || '');
+      const image = path.basename(String(q.get('image') || ''));
+      const figureWidth = parseInt(String(q.get('figureWidth') || ''), 10);
+      const items = parseInt(String(q.get('items') || ''), 10);
+      const cap = LAYOUT_CAPABILITIES[layout];
+      if (!cap) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'unknown layout' })); return; }
+      const dims = image ? imageDims(path.join(process.cwd(), 'course', 'assets', 'images', image)) : null;
+      const opts = figureWidth > 0 ? { maxWidth: figureWidth } : {};
+      const boxFor = (id) => {
+        const c = LAYOUT_CAPABILITIES[id];
+        if (!c || c.hasSlot === false) return null;
+        return typeof c.slotFor === 'function' ? c.slotFor(dims, opts) : (c.slot || null);
+      };
+      const slot = boxFor(layout);
+      let figure = null;
+      if (isFigureLayout(layout)) {
+        const fit = figureFit(layout, dims, opts);
+        figure = { w: fit.fig.w, h: fit.fig.h, pct: dims && dims.w ? Math.round(100 * fit.fig.w / dims.w) : null, natural: dims };
+      }
+      const registry = loadComponentRegistry();
+      const need = component && registry[component] ? (registry[component].manifest.slot || null) : null;
+      let fits = null, holds = null, alternatives = [];
+      if (need && slot) {
+        fits = !((need.minWidth && slot.w < need.minWidth) || (need.minHeight && slot.h < need.minHeight));
+        holds = need.maxItems || null;
+        if (need.itemHeight) holds = Math.min(holds || Infinity, Math.floor((slot.h - (need.reservedHeight || 0)) / need.itemHeight));
+        if (!fits) alternatives = Object.keys(LAYOUT_CAPABILITIES).filter((id) => { const b = boxFor(id); return b && b.w >= (need.minWidth || 0) && b.h >= (need.minHeight || 0); });
+      } else if (need && cap.hasSlot === false) {
+        fits = false;
+        alternatives = Object.keys(LAYOUT_CAPABILITIES).filter((id) => { const b = boxFor(id); return b && b.w >= (need.minWidth || 0) && b.h >= (need.minHeight || 0); });
+      }
+      const tooMany = !!(holds && items > holds);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ layout, slot, hasSlot: cap.hasSlot !== false, takesImage: cap.takesImage !== false, imageRatio: cap.imageRatio || null, fit: cap.fit || null, figure, need, fits, holds, tooMany, alternatives }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
     return;
   }
 

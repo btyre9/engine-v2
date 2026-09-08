@@ -2907,24 +2907,42 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
   })();
 
   // =========================================================================
-  // Layout & Component picker (see #layout-picker-box) — the "drop in a
-  // component" tool. Nested inside the main closure (not appended after it,
-  // like My Notes/Assistant/Review Notes are) because it needs readField/
-  // upsertField/removeField/prepareEditorBase/adoptSaveResult/triggerPipeline/
-  // updateIframeSrc, all private to this scope — same reason the Adjust
-  // Image and Drag Markers tools above are nested here too.
+  // Layout & Component editor (see #layout-picker-box). Picks the selected
+  // slide's type (fixed template or layout), the component in slot 1, and
+  // edits EVERY field that component has — flat fields, per-item fields
+  // (accordion rows, tabs, cards, hotspots, pair, gallery, widget options),
+  // numbered rows (steps, choices, matches, bullets) and each item's
+  // narration clip — with character counters from the manifest's slot
+  // contract and a live fit line from /api/slot-fit (the same arithmetic
+  // lint-storyboard uses). The pure read/write half lives in
+  // assets/js/slot-editor-core.js (window.SlotEditorCore) so it can be
+  // round-trip tested in node (scripts/test-slot-editor-core.js).
+  // Nested inside the main closure because it needs readField/upsertField/
+  // removeField/prepareEditorBase/adoptSaveResult/triggerPipeline/
+  // updateIframeSrc, all private to this scope.
   (function initLayoutPicker() {
+    const core = window.SlotEditorCore;
     const typeSelect = document.getElementById('layout-picker-type');
+    const layoutInfo = document.getElementById('layout-picker-layout-info');
+    const figureRow = document.getElementById('layout-picker-figure-row');
+    const figureWidthInput = document.getElementById('layout-picker-figure-width');
     const componentRow = document.getElementById('layout-picker-component-row');
     const componentSelect = document.getElementById('layout-picker-component');
+    const fitEl = document.getElementById('layout-picker-fit');
     const fieldsBox = document.getElementById('layout-picker-fields');
     const applyBtn = document.getElementById('btn-layout-picker-apply');
     const statusEl = document.getElementById('layout-picker-status');
-    if (!typeSelect || !applyBtn) return;
+    if (!typeSelect || !applyBtn || !core) return;
 
-    let layoutsData = null;   // { layouts: [{id,name,imageRatio,imagePosition}], fixedTypes: [{id,name}] }
-    let componentsData = null; // { components: [{id,name,fields:{key:desc}}] }
+    let layoutsData = null;    // { layouts:[{id,name,imageRatio,slot,takesImage,hasSlot,fit}], fixedTypes:[{id,name}] }
+    let componentsData = null; // { components:[{id,name,fields,slot,defaultGating}] }
+    const models = {};
     let loaded = false;
+    let state = null;          // SlotEditorCore state for the current component
+    let stateFor = '';         // `${slideId}|${componentId}` the state was read for
+    let fitTimer = null;
+
+    const MODALITY_MAX = 280;
 
     async function ensureLoaded() {
       if (loaded) return;
@@ -2935,11 +2953,12 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
         ]);
         layoutsData = layoutsRes;
         componentsData = componentsRes;
+        (componentsData.components || []).forEach((c) => { models[c.id] = core.componentModel(c); });
         loaded = true;
 
         typeSelect.innerHTML = '<option value="">Select a slide type…</option>';
         const fixedGroup = document.createElement('optgroup');
-        fixedGroup.label = 'Fixed (unchanged look & feel)';
+        fixedGroup.label = 'Fixed slide types';
         (layoutsData.fixedTypes || []).forEach((t) => {
           const opt = document.createElement('option');
           opt.value = 'template:' + t.id;
@@ -2947,16 +2966,22 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
           fixedGroup.appendChild(opt);
         });
         typeSelect.appendChild(fixedGroup);
-
-        const layoutGroup = document.createElement('optgroup');
-        layoutGroup.label = 'New layouts (image + drop-in component)';
-        (layoutsData.layouts || []).forEach((l) => {
-          const opt = document.createElement('option');
-          opt.value = 'layout:' + l.id;
-          opt.textContent = l.imageRatio ? `${l.name} (${l.imageRatio})` : `${l.name} (no image)`;
-          layoutGroup.appendChild(opt);
+        const groups = [
+          ['Figure layouts — source image shown whole', (l) => l.fit === 'contain'],
+          ['Media layouts — cropped photo region', (l) => l.imageRatio && l.fit !== 'contain'],
+          ['No image — the component is the visual', (l) => !l.imageRatio],
+        ];
+        groups.forEach(([label, test]) => {
+          const g = document.createElement('optgroup');
+          g.label = label;
+          (layoutsData.layouts || []).filter(test).forEach((l) => {
+            const opt = document.createElement('option');
+            opt.value = 'layout:' + l.id;
+            opt.textContent = l.name;
+            g.appendChild(opt);
+          });
+          if (g.children.length) typeSelect.appendChild(g);
         });
-        typeSelect.appendChild(layoutGroup);
 
         componentSelect.innerHTML = '';
         (componentsData.components || []).forEach((c) => {
@@ -2970,58 +2995,228 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
       }
     }
 
-    // "Choice-1..4" -> ["Choice-1","Choice-2","Choice-3","Choice-4"] (capped at 6
-    // so a component with e.g. "Step-Title-1..15" doesn't produce an unusable form).
-    function expandFieldKey(key) {
-      const m = key.match(/^(.+?)-(\d+)\.\.(\d+)$/);
-      if (!m) return key.includes('<') ? null : [key]; // "<Label>" patterns need the raw editor, not this form
-      const [, prefix, lo, hi] = m;
-      const count = Math.min(parseInt(hi, 10), parseInt(lo, 10) + 5);
-      const out = [];
-      for (let i = parseInt(lo, 10); i <= count; i++) out.push(`${prefix}-${i}`);
-      return out;
+    function layoutById(id) { return (layoutsData && layoutsData.layouts || []).find((l) => l.id === id) || null; }
+    function currentLayoutId() { return typeSelect.value.startsWith('layout:') ? typeSelect.value.slice(7) : ''; }
+    function currentModel() { return models[componentSelect.value] || null; }
+    function itemCount() {
+      if (!state) return 0;
+      const m = currentModel();
+      if (!m) return 0;
+      if (m.orderKey) return state.items.length;
+      const g = m.numbered[0];
+      return g ? (state.numbered[g.base] || []).length : 0;
     }
 
-    function componentById(id) {
-      return (componentsData.components || []).find((c) => c.id === id) || null;
+    // ── live fit line ──────────────────────────────────────────────────────
+    function scheduleFit() { clearTimeout(fitTimer); fitTimer = setTimeout(updateFit, 150); }
+    async function updateFit() {
+      const layoutId = currentLayoutId();
+      if (!layoutId) { fitEl.hidden = true; layoutInfo.textContent = ''; return; }
+      const slideId = slideSelector.value;
+      const image = readField(storyboardEditor.value, slideId, 'Image-File') || '';
+      const q = new URLSearchParams({ layout: layoutId, component: componentSelect.value || '', image, figureWidth: figureWidthInput.value || '', items: String(itemCount()) });
+      try {
+        const d = await fetch('/api/slot-fit?' + q).then((r) => r.json());
+        const parts = [];
+        if (d.figure) parts.push(d.figure.natural ? `figure ${d.figure.natural.w}×${d.figure.natural.h} shown ${d.figure.w}×${d.figure.h} (${d.figure.pct}%)` : 'figure: no image yet (4:3 assumed)');
+        else if (d.imageRatio) parts.push(`image region ${d.imageRatio}${image ? ' · ' + image : ' · no image yet'}`);
+        parts.push(d.slot ? `slot ${d.slot.w}×${d.slot.h}` : 'no component slot');
+        layoutInfo.textContent = parts.join(' · ');
+        fitEl.hidden = false;
+        fitEl.classList.remove('ok', 'warn');
+        if (!d.hasSlot) {
+          fitEl.textContent = componentSelect.value ? '✖ This layout has no component slot — the figure is the slide. Remove the component or pick figure-media-right/left.' : 'Figure only — voice explains it. No component.';
+          fitEl.classList.add(componentSelect.value ? 'warn' : 'ok');
+        } else if (d.need) {
+          const m = currentModel();
+          let txt = `${m ? m.name : componentSelect.value} needs ${d.need.minWidth || 0}×${d.need.minHeight || 0}`;
+          if (d.fits === false) {
+            txt = `✖ ${txt} — too small here. Fits on: ${(d.alternatives || []).join(', ') || 'no layout; split the slide'}`;
+            fitEl.classList.add('warn');
+          } else {
+            txt = `✓ ${txt}`;
+            if (d.holds) txt += ` · holds ${d.holds} item${d.holds === 1 ? '' : 's'}`;
+            if (d.tooMany) { txt += ` — you have ${itemCount()}. Split the slide.`; fitEl.classList.add('warn'); }
+            else fitEl.classList.add('ok');
+          }
+          fitEl.textContent = txt;
+        } else {
+          fitEl.textContent = 'Pick a component.';
+        }
+      } catch (err) {
+        fitEl.hidden = false; fitEl.textContent = 'fit check failed: ' + err.message;
+      }
     }
 
-    function renderFields(component, slideId) {
+    // ── field rendering ────────────────────────────────────────────────────
+    function limitFor(model, fieldName) {
+      const key = core.limitKeyFor(model.id, fieldName);
+      const lim = key ? model.slot[key] : null;
+      if (lim) return { max: lim, perSegment: /Bullets?/.test(fieldName) || (model.id === 'stepper' && /Body/.test(fieldName)) };
+      if (/Body|Text/.test(fieldName) && !/Callout/.test(fieldName)) return { max: MODALITY_MAX, perSegment: false };
+      return null;
+    }
+    function measured(value, lim) {
+      const plain = String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!lim.perSegment) return plain.length;
+      return plain.split('|').reduce((a, s) => Math.max(a, s.trim().length), 0);
+    }
+    function isLong(name) { return /body|text|bullets|question|feedback/i.test(name) && !/file/i.test(name); }
+
+    function fieldRow(labelText, name, value, desc, onChange, lim) {
+      const wrap = document.createElement('div');
+      wrap.className = 'layout-picker-field';
+      const head = document.createElement('div');
+      head.className = 'lp-field-head';
+      const label = document.createElement('label');
+      label.className = 'layout-picker-field-label';
+      label.textContent = labelText;
+      if (desc) label.title = desc;
+      head.appendChild(label);
+      let counter = null;
+      if (lim) { counter = document.createElement('span'); counter.className = 'lp-counter'; head.appendChild(counter); }
+      const long = isLong(name, desc);
+      const input = document.createElement(long ? 'textarea' : 'input');
+      input.className = long ? 'layout-picker-field-textarea' : 'layout-picker-field-input';
+      if (!long) input.type = 'text';
+      input.value = value || '';
+      const refresh = () => {
+        if (!counter) return;
+        const n = measured(input.value, lim);
+        counter.textContent = `${n}/${lim.max}${lim.perSegment ? ' per item' : ''}`;
+        counter.classList.toggle('over', n > lim.max);
+      };
+      input.addEventListener('input', () => { onChange(input.value); refresh(); });
+      refresh();
+      wrap.appendChild(head);
+      wrap.appendChild(input);
+      return wrap;
+    }
+
+    function smallBtn(text, title, onClick) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lp-item-btn';
+      b.textContent = text;
+      b.title = title;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    function render() {
       fieldsBox.innerHTML = '';
-      if (!component) return;
-      const text = storyboardEditor.value;
-      let anyAdvanced = false;
-      Object.keys(component.fields || {}).forEach((rawKey) => {
-        const keys = expandFieldKey(rawKey);
-        if (!keys) { anyAdvanced = true; return; }
-        keys.forEach((key) => {
-          const wrap = document.createElement('div');
-          wrap.className = 'layout-picker-field';
-          const label = document.createElement('label');
-          label.className = 'layout-picker-field-label';
-          label.textContent = key;
-          label.htmlFor = 'lp-field-' + key;
-          const desc = component.fields[rawKey];
-          const long = /body|text|bullets|question/i.test(key) || (desc && desc.length > 60);
-          const input = document.createElement(long ? 'textarea' : 'input');
-          input.className = long ? 'layout-picker-field-textarea' : 'layout-picker-field-input';
-          input.id = 'lp-field-' + key;
-          input.dataset.field = key;
-          if (!long) input.type = 'text';
-          const current = readField(text, slideId, 'Slot-1-' + key);
-          if (current !== null) input.value = current;
-          wrap.appendChild(label);
-          wrap.appendChild(input);
-          fieldsBox.appendChild(wrap);
-        });
+      const model = currentModel();
+      if (!model || !state || !currentLayoutId()) return;
+
+      // flat fields
+      model.plain.forEach((f) => {
+        fieldsBox.appendChild(fieldRow(f.key, f.key, state.plain[f.key], f.desc, (v) => { state.plain[f.key] = v; }, limitFor(model, f.key)));
       });
-      if (anyAdvanced) {
+
+      // labelled items (Item-Order, Card-Order, Hotspot-Order, Pair-Order, Gallery-Order, Option-Labels)
+      if (model.orderKey) {
+        const sec = document.createElement('div');
+        sec.className = 'lp-section';
+        const title = document.createElement('div');
+        title.className = 'lp-section-title';
+        const max = model.slot.maxItems;
+        title.textContent = `${model.optionLabels ? 'Widget options' : 'Items'} (${state.items.length}${max ? ' of ' + max : ''})`;
+        sec.appendChild(title);
+        state.items.forEach((it, idx) => {
+          const card = document.createElement('div');
+          card.className = 'lp-item';
+          const head = document.createElement('div');
+          head.className = 'lp-item-head';
+          const num = document.createElement('span');
+          num.className = 'lp-item-num';
+          num.textContent = String(idx + 1).padStart(2, '0');
+          head.appendChild(num);
+          if (model.optionLabels) {
+            const idIn = document.createElement('input');
+            idIn.type = 'text'; idIn.className = 'layout-picker-field-input lp-item-label'; idIn.placeholder = 'radio id (shp-hh)'; idIn.value = it.id || '';
+            idIn.addEventListener('input', () => { it.id = idIn.value.trim(); });
+            head.appendChild(idIn);
+          }
+          const labelIn = document.createElement('input');
+          labelIn.type = 'text'; labelIn.className = 'layout-picker-field-input lp-item-label'; labelIn.placeholder = 'Label (PascalCase, e.g. HandToHand)'; labelIn.value = it.label || '';
+          labelIn.title = 'The label keys every field of this item and names its clip: ' + (model.optionLabels ? 'Voiceover-CLICK-<Label>' : `Voiceover-CLICK-<Label>`);
+          labelIn.addEventListener('input', () => { it.label = core.toLabel(labelIn.value); });
+          labelIn.addEventListener('blur', () => { labelIn.value = it.label; });
+          head.appendChild(labelIn);
+          head.appendChild(smallBtn('↑', 'Move up', () => { if (idx > 0) { state.items.splice(idx - 1, 2, state.items[idx], state.items[idx - 1]); render(); } }));
+          head.appendChild(smallBtn('↓', 'Move down', () => { if (idx < state.items.length - 1) { state.items.splice(idx, 2, state.items[idx + 1], state.items[idx]); render(); } }));
+          head.appendChild(smallBtn('✕', 'Remove item', () => { state.items.splice(idx, 1); render(); scheduleFit(); }));
+          card.appendChild(head);
+          model.labelFields.forEach((f) => {
+            card.appendChild(fieldRow(f.name, f.name, it.values[f.key], f.desc, (v) => { it.values[f.key] = v; }, limitFor(model, f.name)));
+          });
+          if (model.itemVo) {
+            card.appendChild(fieldRow(`Narration (Voiceover-CLICK-${it.label || '<Label>'})`, 'Body', it.vo, 'Plays the first time this item is opened. The graphic is explained by voice; keep the on-screen body to a label.', (v) => { it.vo = v; }, null));
+          }
+          sec.appendChild(card);
+        });
+        const add = document.createElement('button');
+        add.type = 'button'; add.className = 'btn btn-secondary btn-xs lp-add'; add.textContent = '+ Add item';
+        add.disabled = !!(max && state.items.length >= max);
+        add.addEventListener('click', () => { state.items.push({ id: '', label: '', values: {}, vo: '' }); render(); scheduleFit(); });
+        sec.appendChild(add);
+        fieldsBox.appendChild(sec);
+      }
+
+      // numbered rows (Step-Title-N/Step-Body-N, Choice-N, Match-N, Bullet-N, Pause-Question-N)
+      model.numbered.forEach((g) => {
+        const rows = state.numbered[g.base] || (state.numbered[g.base] = []);
+        const sec = document.createElement('div');
+        sec.className = 'lp-section';
+        const title = document.createElement('div');
+        title.className = 'lp-section-title';
+        const cap = Math.min(g.hi, model.slot.maxItems || g.hi, model.slot.maxBullets && g.base === 'Bullet' ? model.slot.maxBullets : g.hi);
+        title.textContent = `${g.base} rows (${rows.length} of ${cap})`;
+        sec.appendChild(title);
+        rows.forEach((row, idx) => {
+          const card = document.createElement('div');
+          card.className = 'lp-item';
+          const head = document.createElement('div');
+          head.className = 'lp-item-head';
+          const num = document.createElement('span');
+          num.className = 'lp-item-num';
+          num.textContent = `${g.base} ${g.lo + idx}`;
+          head.appendChild(num);
+          head.appendChild(smallBtn('↑', 'Move up', () => { if (idx > 0) { rows.splice(idx - 1, 2, rows[idx], rows[idx - 1]); render(); } }));
+          head.appendChild(smallBtn('↓', 'Move down', () => { if (idx < rows.length - 1) { rows.splice(idx, 2, rows[idx + 1], rows[idx]); render(); } }));
+          head.appendChild(smallBtn('✕', 'Remove row', () => { rows.splice(idx, 1); render(); scheduleFit(); }));
+          card.appendChild(head);
+          g.fields.forEach((f) => {
+            const name = f.name || g.base;
+            card.appendChild(fieldRow(name, name, row.values[f.key], f.desc, (v) => { row.values[f.key] = v; }, limitFor(model, name)));
+          });
+          if (g.vo) card.appendChild(fieldRow(`Narration (Voiceover-${g.vo}-${g.lo + idx})`, 'Body', row.vo, 'Plays when this step is reached.', (v) => { row.vo = v; }, null));
+          sec.appendChild(card);
+        });
+        const add = document.createElement('button');
+        add.type = 'button'; add.className = 'btn btn-secondary btn-xs lp-add'; add.textContent = `+ Add ${g.base.toLowerCase()}`;
+        add.disabled = rows.length >= cap;
+        add.addEventListener('click', () => { rows.push({ values: {}, vo: '' }); render(); scheduleFit(); });
+        sec.appendChild(add);
+        fieldsBox.appendChild(sec);
+      });
+
+      if (model.advanced.length) {
         const note = document.createElement('p');
         note.className = 'layout-picker-status';
-        note.style.marginTop = '4px';
-        note.textContent = 'Some of this component’s fields repeat per labeled item (e.g. per card or tab) and aren’t editable here yet — add those directly in the storyboard editor below.';
+        note.textContent = 'Not editable here (use the storyboard editor): ' + model.advanced.map((f) => f.key).join(', ');
         fieldsBox.appendChild(note);
       }
+    }
+
+    function loadState(slideId, componentId, fresh) {
+      const model = models[componentId];
+      if (!model) { state = null; return; }
+      const key = `${slideId}|${componentId}`;
+      if (!fresh && stateFor === key && state) return;
+      const fields = core.slideFields(storyboardEditor.value, slideId);
+      state = core.readState(fields, model, 1);
+      stateFor = key;
     }
 
     async function refreshPicker() {
@@ -3029,7 +3224,8 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
       if (!slideId) {
         typeSelect.value = '';
         typeSelect.disabled = true;
-        componentRow.hidden = true;
+        componentRow.hidden = true; figureRow.hidden = true; fitEl.hidden = true;
+        layoutInfo.textContent = '';
         fieldsBox.innerHTML = '';
         applyBtn.disabled = true;
         return;
@@ -3040,32 +3236,46 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
       const text = storyboardEditor.value;
       const tpl = readField(text, slideId, 'Template-ID');
       const layout = readField(text, slideId, 'Layout-ID');
+      const fw = readField(text, slideId, 'Figure-Width');
+      figureWidthInput.value = fw || '';
       if (tpl) {
         typeSelect.value = 'template:' + tpl;
-        componentRow.hidden = true;
-        fieldsBox.innerHTML = '';
       } else if (layout) {
         typeSelect.value = 'layout:' + layout;
-        componentRow.hidden = false;
         const comp = readField(text, slideId, 'Slot-1-Component') || '';
         componentSelect.value = comp;
-        renderFields(componentById(comp), slideId);
       } else {
         typeSelect.value = '';
-        componentRow.hidden = true;
-        fieldsBox.innerHTML = '';
       }
+      syncRows();
+      const comp = componentSelect.value;
+      if (currentLayoutId() && comp) loadState(slideId, comp, true); else state = null;
+      render();
+      updateFit();
+    }
+
+    function syncRows() {
+      const layoutId = currentLayoutId();
+      const l = layoutById(layoutId);
+      const isLayout = !!layoutId;
+      componentRow.hidden = !isLayout || (l && l.hasSlot === false);
+      figureRow.hidden = !(l && l.fit === 'contain');
+      if (!isLayout) { fitEl.hidden = true; layoutInfo.textContent = ''; fieldsBox.innerHTML = ''; }
     }
 
     typeSelect.addEventListener('change', () => {
-      const isLayout = typeSelect.value.startsWith('layout:');
-      componentRow.hidden = !isLayout;
-      if (isLayout) renderFields(componentById(componentSelect.value), slideSelector.value);
-      else fieldsBox.innerHTML = '';
+      syncRows();
+      const comp = componentSelect.value;
+      if (currentLayoutId() && comp && !componentRow.hidden) loadState(slideSelector.value, comp, false); else state = null;
+      render();
+      updateFit();
     });
     componentSelect.addEventListener('change', () => {
-      renderFields(componentById(componentSelect.value), slideSelector.value);
+      loadState(slideSelector.value, componentSelect.value, false);
+      render();
+      updateFit();
     });
+    figureWidthInput.addEventListener('input', scheduleFit);
 
     applyBtn.addEventListener('click', async () => {
       const slideId = slideSelector.value;
@@ -3074,29 +3284,32 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
       let text = storyboardEditor.value;
       const [kind, id] = typeSelect.value.split(':');
 
-      // Clear whichever fields no longer apply, then write the new type.
       if (kind === 'template') {
         text = removeField(text, slideId, 'Layout-ID');
+        text = removeField(text, slideId, 'Figure-Width');
         for (let n = 1; n <= 6; n++) text = removeField(text, slideId, `Slot-${n}-Component`);
+        text = core.replaceSlotLines(text, slideId, 1, []);
         text = upsertField(text, slideId, 'Template-ID', id);
       } else {
+        const l = layoutById(id);
         text = removeField(text, slideId, 'Template-ID');
-        const prevComponent = readField(text, slideId, 'Slot-1-Component');
-        if (prevComponent && prevComponent !== componentSelect.value) {
-          // Switching components: drop the old component's Slot-1-* fields so
-          // none of its leftover fields linger for the new one.
-          const prevComp = componentById(prevComponent);
-          Object.keys((prevComp && prevComp.fields) || {}).forEach((rawKey) => {
-            (expandFieldKey(rawKey) || []).forEach((key) => { text = removeField(text, slideId, 'Slot-1-' + key); });
-          });
-        }
         text = upsertField(text, slideId, 'Layout-ID', id);
-        text = upsertField(text, slideId, 'Slot-1-Component', componentSelect.value);
-        fieldsBox.querySelectorAll('[data-field]').forEach((input) => {
-          const key = input.dataset.field;
-          if (input.value.trim()) text = upsertField(text, slideId, 'Slot-1-' + key, input.value.trim());
-          else text = removeField(text, slideId, 'Slot-1-' + key);
-        });
+        const fw = parseInt(figureWidthInput.value, 10);
+        if (l && l.fit === 'contain' && fw > 0) text = upsertField(text, slideId, 'Figure-Width', String(fw));
+        else text = removeField(text, slideId, 'Figure-Width');
+        if (l && l.hasSlot === false) {
+          for (let n = 1; n <= 6; n++) text = removeField(text, slideId, `Slot-${n}-Component`);
+          text = core.replaceSlotLines(text, slideId, 1, []);
+        } else {
+          const model = currentModel();
+          if (!model || !state) { statusEl.textContent = 'Pick a component first.'; return; }
+          const bad = state.items.filter((it) => !it.label || (model.optionLabels && !it.id));
+          if (bad.length) { statusEl.textContent = `${bad.length} item(s) have no label${model.optionLabels ? ' / radio id' : ''} — fill them in or remove them.`; return; }
+          const dup = state.items.map((it) => it.label).filter((l2, i, a) => a.indexOf(l2) !== i);
+          if (dup.length) { statusEl.textContent = `Duplicate item label: ${dup[0]}. Labels must be unique on the slide.`; return; }
+          text = upsertField(text, slideId, 'Slot-1-Component', model.id);
+          text = core.replaceSlotLines(text, slideId, 1, core.writeState(state, model, 1));
+        }
       }
 
       storyboardEditor.value = text;
@@ -3119,6 +3332,7 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
         body: JSON.stringify({ slideId }),
       });
       updateIframeSrc(slideId);
+      stateFor = '';
       statusEl.textContent = 'Applied.';
     });
 
