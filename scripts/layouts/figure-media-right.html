@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1920">
+  <title>{{SLIDE_TITLE}}</title>
+  <link rel="stylesheet" href="../assets/css/pds-tokens.css">
+  <link rel="stylesheet" href="../assets/css/slide-base.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+  <script>(function(){function s(){document.documentElement.style.setProperty('--scale',Math.min(window.innerWidth/1920,window.innerHeight/920));}s();window.addEventListener('resize',s);})();</script>
+{{HEAD_LINKS}}
+  <style>
+    /* figure-media-right — the source figure is shown WHOLE at the largest
+       size the canvas allows (box from lib/figure-fit.js, written by
+       compile.js as --fig-w/--fig-h/--fig-col). Never cropped, never scaled
+       down to make room: the component takes whatever width is left, and
+       lint-storyboard tells the author when that is too little. */
+    .slide { background: #0D0D0F; display: flex; overflow: hidden; box-sizing: border-box; padding: 64px 100px 56px 100px; gap: 48px; }
+    .fig-text { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 20px; }
+    .fig-media { flex: 0 0 var(--fig-col); width: var(--fig-col); min-height: 0; display: flex; align-items: center; justify-content: center; }
+    .fig-media img.figure-img {
+      width: var(--fig-w); height: var(--fig-h); max-width: 100%; max-height: 100%;
+      object-fit: contain; display: block; border-radius: var(--pds-radius-md); background: #FFFFFF;
+    }
+    .red-accent { width: 120px; height: 6px; background: var(--pds-accent); }
+    .slide-title { font-size: var(--pds-font-size-2xl); font-weight: var(--pds-font-weight-bold); line-height: 1.08; color: var(--pds-text-primary); margin: 0; }
+    .slide-instruction { font-size: var(--pds-font-size-sm); color: rgba(255,255,255,0.60); margin: 0; line-height: 1.5; }
+    .anim-block { opacity: 0; transform: translateY(14px); transition: opacity 0.5s ease, transform 0.5s ease; }
+    .anim-block.is-visible { opacity: 1; transform: none; }
+    .slot[data-slot="1"] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  </style>
+</head>
+<body>
+
+<div class="slide" data-slide-id="{{SLIDE_ID}}" data-layout-id="figure-media-right" style="--fig-w:{{FIG_W}}px;--fig-h:{{FIG_H}}px;--fig-col:{{FIG_COL}}px;">
+
+  <div class="fig-text">
+    <div class="red-accent anim-block" id="el-accent"></div>
+    <h1 class="slide-title anim-block" id="el-title">{{SLIDE_TITLE}}</h1>
+    <p class="slide-instruction anim-block" id="el-instruction">{{ON_SCREEN_TEXT}}</p>
+    <div class="slot" data-slot="1" data-component="{{SLOT_1_COMPONENT}}" id="slot-1">
+{{SLOT_1_HTML}}
+    </div>
+  </div>
+
+  <div class="fig-media">
+    <img class="figure-img" src="{{IMAGE_PATH}}" alt="" onerror="this.style.display='none'">
+  </div>
+
+</div>
+
+<script src="../assets/js/sandbox-api.js"></script>
+{{BODY_SCRIPTS}}
+<script>
+(function () {
+  ['el-accent', 'el-title', 'el-instruction'].forEach(function (id, i) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    setTimeout(function () { el.classList.add('is-visible'); }, 80 + i * 120);
+  });
+}());
+</script>
+<script>
+{{BOOTSTRAP_JS}}
+</script>
+
+</body>
+</html>

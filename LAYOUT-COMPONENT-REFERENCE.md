@@ -50,13 +50,68 @@ so treat the ratio column as a requirement on the art you commission.
 | `tile-media-square` | Tile — Media Square | 1:1 | inset tile | 1 |
 | `frame-media-square` | Frame — Media Square | 1:1 | centered frame | 1 |
 | `canvas-full` | Canvas — Full Stage | none | no image region | 1 |
+| `canvas-column` | Canvas — Column | none | no image region, 1100 px slot | 1 |
+| `figure-media-right` | Figure — Media Right | native (whole image) | right column, sized to the image | 1 |
+| `figure-media-left` | Figure — Media Left | native (whole image) | left column, sized to the image | 1 |
+| `figure-media-top` | Figure — Media Top | native (whole image) | top band, sized to the image | 1 |
+| `figure-full` | Figure — Full Stage | native (whole image) | whole stage | 0 |
 
 `canvas-full` is the exception to the mandatory image region: it has none. The
-component in slot 1 is the visual — use it for `inline-widget` animations and
-any board that needs the whole stage. Lint's IMG0 check and the dashboard's
-Adjust-Image tool skip it (`takesImage: false` in `lib/layout-capabilities.js`).
+component in slot 1 is the visual — use it for `inline-widget` animations, for
+any board that needs the whole stage, and for **content with no image at all**
+(a component that follows a `figure-full` slide, for instance). Lint's IMG0
+check and the dashboard's Adjust-Image tool skip it (`takesImage: false` in
+`lib/layout-capabilities.js`).
 
-**All nine layouts render exactly one slot today.** `compile.js` reads
+`canvas-column` is the same idea for **text-shaped components with no
+figure** — tabs, stepper, accordion, text-panel — which look sparse and read
+badly stretched to 1720 px. It holds the slot to a 1100 px reading column
+under the header. Wide boards (cards, drag-match, inline-widget, video)
+stay on `canvas-full`.
+
+**Narrow slots.** Beside a landscape figure on `figure-media-left/right` the
+component gets about 640 px. `accordion` and `tabs` accept that (manifest
+`minWidth` 600; a container query tightens their padding under 720 px).
+`hotspot` carries its own `Image-File` and sizes its stage to that image's
+aspect ratio, as large as the slot allows, so the figure is whole and the
+`X%,Y%` marker positions land on the image — put it on `canvas-full` or
+`canvas-column`, not beside a second figure.
+
+### Figure layouts — the image sets the size
+
+The eight `*-media-*` layouts above were designed for commissioned photography:
+a fixed-ratio region filled with `object-fit: cover`, so the art is cropped to
+the region and `Image-Position` / `Image-Scale` choose the crop. That is wrong
+for **source figures** — diagrams, labelled illustrations, screenshots and
+photos lifted from eManual HTML — where every pixel is content. Put those on a
+`figure-*` layout instead:
+
+- The image is shown **whole** (`object-fit: contain`, never cropped, never
+  repositioned; `Image-Position` and `Image-Scale` are ignored).
+- Its box is the **largest size the canvas allows** for the image's own aspect
+  ratio, computed from the file's pixel dimensions by `lib/figure-fit.js`
+  (`compile.js` reads them with `lib/image-dims.js` and writes `--fig-w`,
+  `--fig-h`, `--fig-col` onto the slide).
+- The component gets **what is left**, and lint says whether that is enough.
+  The slot box therefore varies per slide: a 4:3 figure beside the text leaves
+  a 640 px column; a portrait figure leaves 900+ px.
+
+| Layout | Figure box | Slot |
+|---|---|---|
+| `figure-media-right/left` | up to 1032 × 800, column 360–1032 px wide | 1720 − 48 − column, × ~650 |
+| `figure-media-top` | up to 1720 wide × 340 tall, centred | 1720 × ~318 |
+| `figure-full` | up to 1720 × 682 | none — voice explains the figure |
+
+`npm run check-overflow` prints the figure's shown size against its pixels
+(`figure 1200×819 shown 1032×704 (86%)`), so a legibility question has a
+number. When lint's SHAPE rule says the leftover slot is too small for the
+component you want, **split the slide** — `figure-full` for the figure, then
+the component on its own `canvas-full` slide — rather than shrinking either.
+Interactive eManual figures (CSS/SVG animations) are not images: they stay on
+`canvas-full` + `inline-widget`, which already keeps the SVG stage at its
+viewBox ratio.
+
+**All layouts with a slot render exactly one slot today.** `compile.js` reads
 `Slot-1-Component` through `Slot-6-Component`, so the pipeline is ready for
 multi-slot layouts, but no layout has a second `data-slot` yet. Declaring
 `Slot-2-Component` compiles without error and the component is dropped from the
@@ -70,8 +125,8 @@ slide — `npm run lint-storyboard` and `npm run audit` both flag it.
 | `Slide-Title` | The `<h1>` |
 | `On-Screen-Text` | The instruction line under the title. Omit it and the line collapses |
 | `Image-File` | Filename inside `course/assets/images/`. Required in practice — see above |
-| `Image-Position` | `object-position` for the image region (default `center`) |
-| `Image-Scale` | Zoom multiplier for the image region (default `1`) |
+| `Image-Position` | `object-position` for the image region (default `center`). Ignored by `figure-*` layouts, which never crop |
+| `Image-Scale` | Zoom multiplier for the image region (default `1`). Ignored by `figure-*` layouts |
 | `Voiceover-INTRO` | Entry narration. Its presence is what puts `audio_vo` in `course.data.json` |
 
 ---
@@ -125,12 +180,20 @@ rules make that true:
    | Layout | Slot box |
    |---|---|
    | `canvas-full` | 1720 × 679 |
+   | `canvas-column` | 1100 × 679 |
    | `stage-media-bg` | 1720 × 659 |
    | `banner-media-top` | 1720 × 460 |
    | `frame-media-square` | 1720 × 347 |
    | `rail-media-left/right` | 1324 × 643 |
    | `tile-media-square` | 1212 × 659 |
    | `split-media-left/right` | 911 × 655 |
+   | `figure-media-left/right` | 1720 − 48 − figure column, × 650 — **depends on the image** |
+   | `figure-media-top` | 1720 × 318 (figure band ≤ 340 tall) — **depends on the image** |
+   | `figure-full` | no slot |
+
+   For the `figure-*` layouts the box is computed per slide from the image's
+   pixel dimensions (`lib/figure-fit.js`, `slotFor(dims)` in
+   `lib/layout-capabilities.js`); lint reads the same file `compile.js` does.
 
 2. **Text size is fixed; content flexes.** Body copy uses the `md` token
    (about 21 px on the canvas), every label, badge, eyebrow and button is at

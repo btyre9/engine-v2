@@ -7,9 +7,16 @@
   --hs-size: 44px;
   --hs-pulse-color: rgba(213, 0, 28, 0.45);
   position: relative;
-  flex: 1 1 auto;
+  /* The stage is sized by component.js to the background image's own aspect
+     ratio, as large as the slot allows, and centred — so the whole figure is
+     visible and the X%,Y% marker positions land on the image, not on a crop.
+     Until the image loads (or when there is none) it fills the slot. */
+  flex: 0 0 auto;
+  align-self: center;
+  margin: auto 0;
   min-height: 0;
   width: 100%;
+  height: 100%;
   border-radius: 12px;
   overflow: hidden;
   background:
@@ -30,7 +37,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;   /* never crop a source figure; the stage matches its ratio */
   object-position: center;
   display: block;
 }

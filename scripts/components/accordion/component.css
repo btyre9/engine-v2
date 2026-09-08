@@ -91,3 +91,11 @@
 .ac-body p:last-child { margin-bottom: 0; }
 .ac-body ul, .ac-body ol { margin: 0 0 14px; padding-left: 22px; }
 .ac-body li { margin-bottom: 6px; }
+
+/* Narrow slot (beside a whole figure on figure-media-left/right, ~640 px):
+   tighter header and body padding so rows keep their 64 px rhythm. */
+.cmp-accordion { container-type: inline-size; }
+@container (max-width: 720px) {
+  .ac-header { padding: 16px 20px; }
+  .ac-body { padding: 0 20px 18px; }
+}

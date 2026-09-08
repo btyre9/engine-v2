@@ -12,7 +12,7 @@
     "Item-Body-<Label>": "Tab panel body — required, raw HTML allowed (trusted authored content)"
   },
   "slot": {
-    "minWidth": 900,
+    "minWidth": 600,
     "minHeight": 360,
     "maxItems": 6,
     "maxTitleChars": 34

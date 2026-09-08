@@ -107,3 +107,12 @@
 .tb-panel p:last-child { margin-bottom: 0; }
 .tb-panel ul, .tb-panel ol { margin: 0 0 14px; padding-left: 22px; }
 .tb-panel li { margin-bottom: 6px; }
+
+/* Narrow slot (beside a whole figure on figure-media-left/right, ~640 px):
+   tighter pills and stage padding. Container queries on the component root
+   style its children; the root's own width comes from the slot. */
+.cmp-tabs { container-type: inline-size; }
+@container (max-width: 720px) {
+  .tb-tab { padding: 12px 18px; gap: 10px; }
+  .tb-stage { padding: 24px 26px; }
+}

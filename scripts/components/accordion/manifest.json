@@ -12,7 +12,7 @@
     "Item-Body-<Label>": "Accordion panel body — required, raw HTML allowed (trusted authored content)"
   },
   "slot": {
-    "minWidth": 800,
+    "minWidth": 600,
     "minHeight": 380,
     "itemHeight": 64,
     "reservedHeight": 150,

@@ -112,7 +112,29 @@ window.ComponentRegistry['hotspot'] = {
       if (e.key === 'Escape' && unlocked) clearActive();
     });
 
+    // Size the stage to the background image's own aspect ratio, as large as
+    // the slot allows, so the figure is shown whole and marker percentages
+    // map onto the image rather than onto a cropped fill.
+    var bg = stage.querySelector('.hs-bg');
+    function fitStage() {
+      if (!bg || !bg.naturalWidth || !bg.naturalHeight || bg.style.display === 'none') return;
+      var box = container.getBoundingClientRect();
+      var scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--scale')) || 1;
+      var availW = box.width / scale, availH = box.height / scale;
+      if (!availW || !availH) return;
+      var r = bg.naturalWidth / bg.naturalHeight;
+      var w = Math.min(availW, availH * r), h = w / r;
+      stage.style.width = Math.round(w) + 'px';
+      stage.style.height = Math.round(h) + 'px';
+      var active = stage.querySelector('.hs-hotspot.is-active');
+      if (active) drawConnector(active.getAttribute('data-hs'));
+    }
+    if (bg) {
+      if (bg.complete && bg.naturalWidth) fitStage(); else bg.addEventListener('load', fitStage);
+    }
+
     window.addEventListener('resize', function () {
+      fitStage();
       var active = stage.querySelector('.hs-hotspot.is-active');
       if (active) drawConnector(active.getAttribute('data-hs'));
     });

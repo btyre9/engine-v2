@@ -79,6 +79,13 @@ const PROBE_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>prob
         out.layout = slide ? (slide.getAttribute('data-layout-id') || slide.getAttribute('data-template-id') || null) : null;
         var slot = d.querySelector('.slot[data-slot="1"]');
         if (slot) out.slot = rect(slot);
+        // figure-* layouts: report how large the whole figure is shown against
+        // its own pixels, so a legibility problem is a number, not a feeling.
+        var fig = d.querySelector('img.figure-img');
+        if (fig && fig.naturalWidth) {
+          var fb = fig.getBoundingClientRect();
+          out.media = { natural: { w: fig.naturalWidth, h: fig.naturalHeight }, shown: { w: Math.round(fb.width), h: Math.round(fb.height) }, pct: Math.round(100 * fb.width / fig.naturalWidth) };
+        }
         var all = d.querySelectorAll('.slide *');
         for (var i = 0; i < all.length; i++) {
           var e = all[i];
@@ -189,7 +196,8 @@ function probe(chrome, port, slideId, i) {
     const slotTxt = r.slot ? `${r.slot.w}×${r.slot.h}` : '—';
     const n = (r.issues || []).length, s = (r.small || []).length;
     const mark = r.error ? '✖' : (n || s) ? '⚠' : '✓';
-    console.log(`${mark} ${r.slide.padEnd(10)} ${String(r.layout || '').padEnd(20)} slot ${slotTxt}` + (r.error ? `  ${r.error}` : ''));
+    const mediaTxt = r.media ? `  figure ${r.media.natural.w}×${r.media.natural.h} shown ${r.media.shown.w}×${r.media.shown.h} (${r.media.pct}%)` : '';
+    console.log(`${mark} ${r.slide.padEnd(10)} ${String(r.layout || '').padEnd(20)} slot ${slotTxt}${mediaTxt}` + (r.error ? `  ${r.error}` : ''));
     for (const i of r.issues || []) {
       bad++;
       console.log(`     OVERFLOW ${i.clipped ? `content ${i.scrollH}px in ${i.clientH}px box` : ''}${i.oob ? ' extends past the canvas' : ''} — <${i.tag} class="${i.cls}"> "${i.text}"`);

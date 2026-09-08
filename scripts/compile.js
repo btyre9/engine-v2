@@ -16,6 +16,8 @@ const fs = require('fs');
 const path = require('path');
 const { loadComponentRegistry } = require('./lib/component-registry');
 const { buildFixedSlideTokens, makeFqBgPicker } = require('./lib/fixed-slide-tokens');
+const { figureFit, isFigureLayout } = require('./lib/figure-fit');
+const { imageDims } = require('./lib/image-dims');
 
 // ---------------------------------------------------------------------------
 // Argument parsing — same shape as generate-slides.js
@@ -30,6 +32,7 @@ function parseArgs(argv) {
     fixedSlidesDir: path.join('scripts', 'fixed-slides'),
     componentsDir: path.join('scripts', 'components'),
     componentsAssetsDir: path.join('course', 'assets', 'components'),
+    imagesDir: path.join('course', 'assets', 'images'),
     slide: null,
     force: false,
     unlock: false,
@@ -299,7 +302,26 @@ async function main() {
       IMAGE_PATH: slide['Image-File'] ? `../assets/images/${slide['Image-File']}` : '',
       IMG_POS: String(slide['Image-Position'] || 'center').replace(/[";{}<>]/g, '').trim(),
       IMG_SCALE: String(slide['Image-Scale'] || '1').replace(/[^0-9.]/g, '') || '1',
+      // figure-* layouts: the image is shown whole at the largest size the
+      // canvas allows, so its box comes from the file's own pixel dimensions
+      // (lib/figure-fit.js — the same arithmetic lint-storyboard uses).
+      FIG_W: '', FIG_H: '', FIG_COL: '',
     };
+    if (isFigureLayout(layoutId)) {
+      const imgFile = slide['Image-File'] ? path.resolve(args.imagesDir, slide['Image-File']) : null;
+      const dims = imageDims(imgFile);
+      if (slide['Image-File'] && !dims) console.warn(`  WARN   ${slideId} — cannot read image dimensions for ${slide['Image-File']}; figure box falls back to 4:3`);
+      const fit = figureFit(layoutId, dims);
+      tokens.FIG_W = String(fit.fig.w);
+      tokens.FIG_H = String(fit.fig.h);
+      tokens.FIG_COL = String(fit.col || fit.fig.w);
+    }
+    if (slots.length && !layoutHtml.includes('{{SLOT_1_HTML}}')) {
+      console.error(`  ERROR  ${slideId} — layout "${layoutId}" has no component slot, but the slide declares Slot-1-Component "${slots[0].component}". Use figure-media-left/right, or move the component to its own canvas-full slide.`);
+      errors++;
+      failedIds.add(slideId);
+      continue;
+    }
     // Default every SLOT_N_* token a layout might reference to empty, so a
     // layout with an OPTIONAL slot never trips the unfilled-placeholder
     // safety net just because a given slide doesn't declare a

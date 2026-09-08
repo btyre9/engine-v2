@@ -47,6 +47,7 @@ const SB = path.resolve(fileIdx !== -1 ? args[fileIdx + 1] : 'storyboard/course.
 const IMAGES_DIR = path.resolve('course', 'assets', 'images');
 
 const { LAYOUT_CAPABILITIES, FIXED_SLIDE_TYPES } = require('./lib/layout-capabilities');
+const { imageDims } = require('./lib/image-dims');
 const { loadComponentRegistry } = require('./lib/component-registry');
 const REGISTRY = loadComponentRegistry(path.join('scripts', 'components'));
 const LAYOUTS_DIR = path.resolve('scripts', 'layouts');
@@ -342,9 +343,28 @@ function itemTexts(componentId, label, get) {
     default: return [];
   }
 }
+// The slot box a layout gives slot 1 on THIS slide. Fixed for the media
+// layouts; for the figure-* layouts it depends on the image's aspect ratio
+// (the figure is shown whole, the component gets what is left), so read the
+// image file the same way compile.js does.
+function slotBoxFor(layoutId, s) {
+  const cap = LAYOUT_CAPABILITIES[layoutId];
+  if (!cap) return null;
+  if (typeof cap.slotFor === 'function') {
+    const f = s.fields['Image-File'];
+    return cap.slotFor(f ? imageDims(path.join(IMAGES_DIR, f)) : null);
+  }
+  return cap.slot || null;
+}
 for (const s of slides) {
   const lay = String(s.fields['Layout-ID'] || '').toLowerCase();
-  const box = lay && LAYOUT_CAPABILITIES[lay] && LAYOUT_CAPABILITIES[lay].slot;
+  if (!lay || !LAYOUT_CAPABILITIES[lay]) continue;
+  if (LAYOUT_CAPABILITIES[lay].hasSlot === false) {
+    for (const { n, id } of declaredSlots(s))
+      warn('SLOT', s, `layout "${lay}" has no component slot (the figure is the slide; voice explains it), but Slot-${n}-Component "${id}" is declared. Use figure-media-left/right to put it beside the figure, or give it its own canvas-full slide.`);
+    continue;
+  }
+  const box = slotBoxFor(lay, s);
   if (!box) continue;
   for (const { n, id } of declaredSlots(s)) {
     const def = REGISTRY[id];
@@ -352,10 +372,11 @@ for (const s of slides) {
     if (!need) continue;
     const get = (k) => s.fields[`Slot-${n}-${k}`];
     if ((need.minWidth && box.w < need.minWidth) || (need.minHeight && box.h < need.minHeight)) {
-      const fits = Object.entries(LAYOUT_CAPABILITIES)
-        .filter(([, c]) => c.slot && c.slot.w >= (need.minWidth || 0) && c.slot.h >= (need.minHeight || 0))
-        .map(([k]) => k);
-      warn('SHAPE', s, `"${id}" needs a slot of at least ${need.minWidth || 0}x${need.minHeight || 0} px but layout "${lay}" gives it ${box.w}x${box.h}. Layouts that fit: ${fits.join(', ') || '(none)'}.`);
+      const fits = Object.keys(LAYOUT_CAPABILITIES)
+        .filter((k) => { const b = slotBoxFor(k, s); return b && b.w >= (need.minWidth || 0) && b.h >= (need.minHeight || 0); });
+      const figureNote = LAYOUT_CAPABILITIES[lay].fit === 'contain'
+        ? ` (the figure is shown whole${s.fields['Image-File'] ? ` — ${s.fields['Image-File']} sets the box` : ''}; to keep this component with this image, split the slide)` : '';
+      warn('SHAPE', s, `"${id}" needs a slot of at least ${need.minWidth || 0}x${need.minHeight || 0} px but layout "${lay}" gives it ${box.w}x${box.h}${figureNote}. Layouts that fit this slide: ${fits.join(', ') || '(none)'}.`);
     }
     const items = countItems(id, get);
     if (items) {
