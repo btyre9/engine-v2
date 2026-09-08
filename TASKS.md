@@ -28,8 +28,10 @@ what remains is HVS01 remotes + production, then HVS-02.
 - [ ] Package (`npm run package`), `preflight-palms.py`, hand off for upload
 
 ## 3. HVS-02 (PPE, section 2.9)
-- [ ] Build image-pair compare component (Figs. 2-5, 2-28, 2-32, 2-33)
-- [ ] Build figure gallery component (Fig. 2-36, 12 PPE images)
+- [x] image-pair component (Figs. 2-5, 2-28, 2-32, 2-33) — built 2026-09-08
+- [x] figure-gallery component (Figs. 2-34 labels, 2-36 twelve PPE items) — built 2026-09-08
+- [ ] Both are verified on the engine demo only (photos); render them with the
+      real HVS-02 figures before authoring around them
 - [ ] Extract already at `C:\Porsche-WBT\HVS-02-source-extract` (31 images,
       3 widgets: ppe-kit-selector, ppe-label-hotspots, ppe-zones)
 - [ ] `npm run new-module`, author storyboard on the finished layout set
