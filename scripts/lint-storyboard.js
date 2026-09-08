@@ -48,6 +48,7 @@ const IMAGES_DIR = path.resolve('course', 'assets', 'images');
 
 const { LAYOUT_CAPABILITIES, FIXED_SLIDE_TYPES } = require('./lib/layout-capabilities');
 const { imageDims } = require('./lib/image-dims');
+const { figureOpts } = require('./lib/figure-fit');
 const { loadComponentRegistry } = require('./lib/component-registry');
 const REGISTRY = loadComponentRegistry(path.join('scripts', 'components'));
 const LAYOUTS_DIR = path.resolve('scripts', 'layouts');
@@ -352,7 +353,7 @@ function slotBoxFor(layoutId, s) {
   if (!cap) return null;
   if (typeof cap.slotFor === 'function') {
     const f = s.fields['Image-File'];
-    return cap.slotFor(f ? imageDims(path.join(IMAGES_DIR, f)) : null);
+    return cap.slotFor(f ? imageDims(path.join(IMAGES_DIR, f)) : null, figureOpts(s.fields));
   }
   return cap.slot || null;
 }

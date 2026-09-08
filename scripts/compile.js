@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadComponentRegistry } = require('./lib/component-registry');
 const { buildFixedSlideTokens, makeFqBgPicker } = require('./lib/fixed-slide-tokens');
-const { figureFit, isFigureLayout } = require('./lib/figure-fit');
+const { figureFit, figureOpts, isFigureLayout } = require('./lib/figure-fit');
 const { imageDims } = require('./lib/image-dims');
 
 // ---------------------------------------------------------------------------
@@ -311,7 +311,9 @@ async function main() {
       const imgFile = slide['Image-File'] ? path.resolve(args.imagesDir, slide['Image-File']) : null;
       const dims = imageDims(imgFile);
       if (slide['Image-File'] && !dims) console.warn(`  WARN   ${slideId} — cannot read image dimensions for ${slide['Image-File']}; figure box falls back to 4:3`);
-      const fit = figureFit(layoutId, dims);
+      // Figure-Width: optional author cap (px) for icons/symbols; the figure is
+      // never shown larger than its own pixels either way.
+      const fit = figureFit(layoutId, dims, figureOpts(slide));
       tokens.FIG_W = String(fit.fig.w);
       tokens.FIG_H = String(fit.fig.h);
       tokens.FIG_COL = String(fit.col || fit.fig.w);

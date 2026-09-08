@@ -37,11 +37,12 @@ const LAYOUT_CAPABILITIES = {
   // canvas allows (object-fit: contain, no crop, no Image-Position/Scale). The
   // image's own aspect ratio therefore decides the slot box — `slot` below is
   // the 4:3 default; `slotFor(dims)` gives the real box for a given image
-  // (lib/figure-fit.js). imageRatio 'native' tells the dashboard's
+  // (lib/figure-fit.js; `opts.maxWidth` carries the slide's Figure-Width cap).
+  // imageRatio 'native' tells the dashboard's
   // Adjust-Image tool there is nothing to reposition.
-  'figure-media-right': { name: 'Figure — Media Right (whole image)', imageRatio: 'native', imagePosition: 'right column, sized to the image', fit: 'contain', slot: figureFit('figure-media-right', null).slot, slotFor: (d) => figureFit('figure-media-right', d).slot },
-  'figure-media-left': { name: 'Figure — Media Left (whole image)', imageRatio: 'native', imagePosition: 'left column, sized to the image', fit: 'contain', slot: figureFit('figure-media-left', null).slot, slotFor: (d) => figureFit('figure-media-left', d).slot },
-  'figure-media-top': { name: 'Figure — Media Top (whole image)', imageRatio: 'native', imagePosition: 'top band, sized to the image', fit: 'contain', slot: figureFit('figure-media-top', null).slot, slotFor: (d) => figureFit('figure-media-top', d).slot },
+  'figure-media-right': { name: 'Figure — Media Right (whole image)', imageRatio: 'native', imagePosition: 'right column, sized to the image', fit: 'contain', slot: figureFit('figure-media-right', null).slot, slotFor: (d, o) => figureFit('figure-media-right', d, o).slot },
+  'figure-media-left': { name: 'Figure — Media Left (whole image)', imageRatio: 'native', imagePosition: 'left column, sized to the image', fit: 'contain', slot: figureFit('figure-media-left', null).slot, slotFor: (d, o) => figureFit('figure-media-left', d, o).slot },
+  'figure-media-top': { name: 'Figure — Media Top (whole image)', imageRatio: 'native', imagePosition: 'top band, sized to the image', fit: 'contain', slot: figureFit('figure-media-top', null).slot, slotFor: (d, o) => figureFit('figure-media-top', d, o).slot },
   'figure-full': { name: 'Figure — Full Stage (image only)', imageRatio: 'native', imagePosition: 'whole stage, sized to the image', fit: 'contain', slot: null, hasSlot: false, slotFor: () => null },
 };
 

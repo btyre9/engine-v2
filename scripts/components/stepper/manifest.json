@@ -11,7 +11,7 @@
     "Step-Body-1..15": "Optional. Pipe-separated bullet points for that step's detail panel, e.g. 'Do this|Then this'."
   },
   "slot": {
-    "minWidth": 1000,
+    "minWidth": 900,
     "minHeight": 440,
     "maxItems": 15,
     "maxTitleChars": 48,

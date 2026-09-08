@@ -12,7 +12,7 @@
     "Match-1..12": "Pipe-separated 'left term | right definition' pairs, stop at first gap"
   },
   "slot": {
-    "minWidth": 1100,
+    "minWidth": 1050,
     "minHeight": 440,
     "itemHeight": 82,
     "reservedHeight": 90,

@@ -91,7 +91,12 @@ photos lifted from eManual HTML — where every pixel is content. Put those on a
 - Its box is the **largest size the canvas allows** for the image's own aspect
   ratio, computed from the file's pixel dimensions by `lib/figure-fit.js`
   (`compile.js` reads them with `lib/image-dims.js` and writes `--fig-w`,
-  `--fig-h`, `--fig-col` onto the slide).
+  `--fig-h`, `--fig-col` onto the slide) — but **never larger than its own
+  pixels**: a 800×534 sign is shown at 800×534, not stretched to the column.
+- `Figure-Width: <px>` caps the shown width for icons, symbols and small signs
+  that would otherwise dominate the slide (a 800 px pictogram beside five tabs
+  → `Figure-Width: 480`). The component gets the width the smaller figure
+  leaves. It only ever shrinks; it cannot upscale.
 - The component gets **what is left**, and lint says whether that is enough.
   The slot box therefore varies per slide: a 4:3 figure beside the text leaves
   a 640 px column; a portrait figure leaves 900+ px.
@@ -127,6 +132,7 @@ slide — `npm run lint-storyboard` and `npm run audit` both flag it.
 | `Image-File` | Filename inside `course/assets/images/`. Required in practice — see above |
 | `Image-Position` | `object-position` for the image region (default `center`). Ignored by `figure-*` layouts, which never crop |
 | `Image-Scale` | Zoom multiplier for the image region (default `1`). Ignored by `figure-*` layouts |
+| `Figure-Width` | `figure-*` layouts only. Caps the shown width of the figure in px (icons, symbols, small signs). Never upscales; the slot grows by what the figure gives back |
 | `Voiceover-INTRO` | Entry narration. Its presence is what puts `audio_vo` in `course.data.json` |
 
 ---
@@ -210,8 +216,14 @@ titles, choices, match pairs or bullets over their character limits.
 `npm run check-overflow` (or `npm run audit:render`) then measures the real
 thing: it renders each compiled slide in headless Chrome and reports
 **OVERFLOW** (content taller than its clipped box, or a box past the canvas)
-and **TYPE** (visible text under 16 px). Needs Chrome; set `CHROME_PATH` if it
-is not in the default location.
+and **TYPE** (visible text under 16 px). It measures the initial state and
+then **opens every item** in the slot — accordion rows, tabs, stepper dots,
+cards, hotspots, widget option labels — measuring again after each, so a
+bullet list that only appears on click is checked where it can overflow; a
+finding names the state it came from (`[after opening "Management"]`).
+Content hidden by design (collapsed bodies at opacity 0) is skipped. Add
+`--shots` to also save `review/shots/<id>.png` for eyeballing. Needs Chrome;
+set `CHROME_PATH` if it is not in the default location.
 
 ## Per-item narration (modality principle)
 

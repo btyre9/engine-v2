@@ -5,11 +5,18 @@
 // Nothing is cropped and type never shrinks, so the only variable is how big
 // the slot ends up — and that depends on the image's own aspect ratio.
 //
+// Two bounds keep "largest size" honest:
+//   - the figure is never shown larger than its own pixels (upscaling a
+//     600 px sign to 1032 px is blur, not legibility);
+//   - the author may cap the shown width with `Figure-Width: <px>` for icons,
+//     symbols and small signs that would otherwise dominate the slide. The
+//     component then gets the width the smaller figure leaves.
+//
 // This module is the single place that arithmetic lives. compile.js uses it to
 // write the figure box into the slide; lint-storyboard.js uses it to check the
 // component against the slot the image leaves behind; layout-capabilities.js
-// exposes it through `slotFor(dims)`. Keep the constants in step with the CSS
-// in scripts/layouts/figure-*.html (padding, gaps, header block).
+// exposes it through `slotFor(dims, opts)`. Keep the constants in step with the
+// CSS in scripts/layouts/figure-*.html (padding, gaps, header block).
 
 const CANVAS_W = 1920;
 const CANVAS_H = 920;
@@ -30,17 +37,35 @@ function ratioOf(dims) {
   return dims && dims.w > 0 && dims.h > 0 ? dims.w / dims.h : DEFAULT_RATIO;
 }
 
+// The widest the figure may be shown: its own pixel width, further limited by
+// an author cap. Infinity when the image could not be read (no cap possible).
+function maxShownWidth(dims, opts) {
+  let w = dims && dims.w > 0 ? dims.w : Infinity;
+  const cap = opts && Number(opts.maxWidth);
+  if (cap > 0) w = Math.min(w, cap);
+  return w;
+}
+
+// Shrink a fitted box so it is no wider than `natW`, keeping the ratio.
+function capBox(fig, r, natW) {
+  if (fig.w <= natW) return fig;
+  const w = Math.round(natW);
+  return { w, h: Math.round(w / r) };
+}
+
 // figure-media-left / figure-media-right
 //   fig: the image box (exact, no letterbox)   col: the figure column width
 //   slot: what the component gets in the text column
-function fitSide(dims) {
+function fitSide(dims, opts) {
   const r = ratioOf(dims);
   const innerH = CANVAS_H - SIDE.padTop - SIDE.padBottom;               // 800
-  const col = Math.round(Math.min(SIDE.colMax, Math.max(SIDE.colMin, r * innerH)));
+  let col = Math.round(Math.min(SIDE.colMax, Math.max(SIDE.colMin, r * innerH)));
   const figH = Math.round(Math.min(innerH, col / r));
   const figW = Math.round(Math.min(col, figH * r));
+  const fig = capBox({ w: figW, h: figH }, r, maxShownWidth(dims, opts));
+  if (fig.w < col) col = Math.max(SIDE.colMin, fig.w);   // a smaller figure gives its width back
   return {
-    fig: { w: figW, h: figH },
+    fig,
     col,
     slot: { w: INNER_W - SIDE.gap - col, h: innerH - SIDE.header },
   };
@@ -48,22 +73,23 @@ function fitSide(dims) {
 
 // figure-media-top: the figure is a band under the header, full width if it is
 // wide enough, otherwise centred; the slot takes the rest of the height.
-function fitTop(dims) {
+function fitTop(dims, opts) {
   const r = ratioOf(dims);
   const figH = Math.round(Math.min(STACK.topBandMax, INNER_W / r));
   const figW = Math.round(Math.min(INNER_W, figH * r));
-  const used = STACK.padTop + STACK.header + STACK.gapBelowHeader + figH + STACK.gapBelowFigure + STACK.padBottom;
-  return { fig: { w: figW, h: figH }, slot: { w: INNER_W, h: CANVAS_H - used } };
+  const fig = capBox({ w: figW, h: figH }, r, maxShownWidth(dims, opts));
+  const used = STACK.padTop + STACK.header + STACK.gapBelowHeader + fig.h + STACK.gapBelowFigure + STACK.padBottom;
+  return { fig, slot: { w: INNER_W, h: CANVAS_H - used } };
 }
 
 // figure-full: the figure IS the slide (voice carries the explanation). No
 // component slot.
-function fitFull(dims) {
+function fitFull(dims, opts) {
   const r = ratioOf(dims);
   const areaH = CANVAS_H - STACK.padTop - STACK.header - STACK.gapBelowHeader - STACK.padBottom;   // 682
   const figH = Math.round(Math.min(areaH, INNER_W / r));
   const figW = Math.round(Math.min(INNER_W, figH * r));
-  return { fig: { w: figW, h: figH }, slot: null };
+  return { fig: capBox({ w: figW, h: figH }, r, maxShownWidth(dims, opts)), slot: null };
 }
 
 const FIT = {
@@ -78,9 +104,16 @@ function isFigureLayout(layoutId) {
 }
 
 // → { fig:{w,h}, col?, slot:{w,h}|null } or null for a non-figure layout.
-function figureFit(layoutId, dims) {
+//   opts.maxWidth — the slide's `Figure-Width` cap in px (optional).
+function figureFit(layoutId, dims, opts) {
   const fn = FIT[String(layoutId || '').toLowerCase()];
-  return fn ? fn(dims) : null;
+  return fn ? fn(dims, opts || {}) : null;
 }
 
-module.exports = { figureFit, isFigureLayout, FIGURE_LAYOUTS: Object.keys(FIT), DEFAULT_RATIO };
+// Parse the storyboard's `Figure-Width` field → { maxWidth } or {}.
+function figureOpts(fields) {
+  const n = parseInt(String((fields && fields['Figure-Width']) || '').replace(/[^0-9]/g, ''), 10);
+  return n > 0 ? { maxWidth: n } : {};
+}
+
+module.exports = { figureFit, figureOpts, isFigureLayout, FIGURE_LAYOUTS: Object.keys(FIT), DEFAULT_RATIO };
