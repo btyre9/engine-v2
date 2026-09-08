@@ -1,0 +1,21 @@
+{
+  "id": "figure-gallery",
+  "name": "Figure Gallery",
+  "kind": "hand-rolled",
+  "slotCompatibility": [
+    "wide"
+  ],
+  "defaultGating": "checklist",
+  "fields": {
+    "Gallery-Order": "Required — comma-separated Labels, 2 to 12, in display order, e.g. 'Balaclava, FaceShield, Hood'. Each label takes a Voiceover-CLICK-<Label> clip on the slide (modality principle).",
+    "Gallery-Image-<Label>": "Required per label — figure filename in course/assets/images/. Shown whole as a thumbnail in the grid and large in the viewer (never cropped).",
+    "Gallery-Title-<Label>": "Tile and viewer title (optional; falls back to the label words).",
+    "Gallery-Body-<Label>": "Caption HTML shown beside the large figure in the viewer (optional). Keep it to a label — the clip explains the figure."
+  },
+  "slot": {
+    "minWidth": 1100,
+    "minHeight": 480,
+    "maxItems": 12,
+    "maxTitleChars": 40
+  }
+}

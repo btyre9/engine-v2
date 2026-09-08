@@ -178,3 +178,58 @@ Slot-1-Body-Text: Measurement slide for the slot contract.
 Slot-1-Bullet-1: One
 Voiceover-INTRO: Measurement.
 Status: Final
+
+## Slide 12 — Canvas full, figure pair
+
+Slide-ID: 1S12
+Layout-ID: canvas-full
+Slide-Title: Two Ways to Say the Same Thing
+On-Screen-Text: Select each side to hear it.
+Slot-1-Component: image-pair
+Slot-1-Pair-Order: Before, After
+Slot-1-Pair-Image-Before: before_the_price_CC08.webp
+Slot-1-Pair-Title-Before: Before: the number first
+Slot-1-Pair-Body-Before: <p>A price with no outcome attached.</p>
+Slot-1-Pair-Image-After: before_the_comparison_CC08.webp
+Slot-1-Pair-Title-After: After: the outcome first
+Slot-1-Pair-Body-After: <p>What the work prevents, then what it costs.</p>
+Voiceover-INTRO: Same finding, two openings. Select each side.
+Voiceover-CLICK-Before: The number first. The customer hears a cost and nothing else.
+Voiceover-CLICK-After: The outcome first. Now the price has a reason.
+Status: Final
+
+## Slide 13 — Canvas full, figure gallery
+
+Slide-ID: 1S13
+Layout-ID: canvas-full
+Slide-Title: The Intake Kit
+On-Screen-Text: Open each item.
+Slot-1-Component: figure-gallery
+Slot-1-Gallery-Order: Wheel, Filter, Advisor, Acronyms, Customer, Price, Compare, Need
+Slot-1-Gallery-Image-Wheel: 911_gt3_wheel_brake.webp
+Slot-1-Gallery-Title-Wheel: Wheel and brake
+Slot-1-Gallery-Body-Wheel: <p>Where the walkaround starts.</p>
+Slot-1-Gallery-Image-Filter: air_filter.webp
+Slot-1-Gallery-Title-Filter: Air filter
+Slot-1-Gallery-Image-Advisor: Erik_speaks_customer_brake_pads.webp
+Slot-1-Gallery-Title-Advisor: Advisor at the car
+Slot-1-Gallery-Image-Acronyms: acronyms_explained_CC08.webp
+Slot-1-Gallery-Title-Acronyms: Acronyms explained
+Slot-1-Gallery-Image-Customer: confused_customer.webp
+Slot-1-Gallery-Title-Customer: The confused customer
+Slot-1-Gallery-Image-Price: before_the_price_CC08.webp
+Slot-1-Gallery-Title-Price: Before the price
+Slot-1-Gallery-Image-Compare: before_the_comparison_CC08.webp
+Slot-1-Gallery-Title-Compare: Before the comparison
+Slot-1-Gallery-Image-Need: before_do_i_need_this_CC08.webp
+Slot-1-Gallery-Title-Need: Before "do I need this?"
+Voiceover-INTRO: Eight pictures, one intake. Open each one.
+Voiceover-CLICK-Wheel: Start at the wheel.
+Voiceover-CLICK-Filter: Then the filter.
+Voiceover-CLICK-Advisor: The advisor at the car.
+Voiceover-CLICK-Acronyms: The acronyms, explained.
+Voiceover-CLICK-Customer: The customer who did not follow.
+Voiceover-CLICK-Price: Before you say the price.
+Voiceover-CLICK-Compare: Before the comparison.
+Voiceover-CLICK-Need: Before "do I need this".
+Status: Final

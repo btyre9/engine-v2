@@ -316,6 +316,8 @@ function countItems(componentId, get) {
     case 'accordion': case 'tabs': case 'carousel': return list('Item-Order');
     case 'cards': return list('Card-Order');
     case 'hotspot': return list('Hotspot-Order');
+    case 'image-pair': return list('Pair-Order');
+    case 'figure-gallery': return list('Gallery-Order');
     case 'drag-match': return Array.from({ length: seq('Match-', 12) }, (_, i) => String(i + 1));
     case 'multiple-choice': return Array.from({ length: seq('Choice-', 4) }, (_, i) => String(i + 1));
     case 'stepper': return Array.from({ length: seq('Step-Title-', 15) }, (_, i) => String(i + 1));
@@ -334,6 +336,10 @@ function itemTexts(componentId, label, get) {
         .concat(split(get(`Card-Bullets-${label}`)).map((b, i) => ({ what: `Card-Bullets-${label} [${i + 1}]`, text: b, limit: 'maxBulletChars' })));
     case 'hotspot':
       return [{ what: `Item-${label}-Title`, text: plain(get(`Item-${label}-Title`)), limit: 'maxTitleChars' }];
+    case 'image-pair':
+      return [{ what: `Pair-Title-${label}`, text: plain(get(`Pair-Title-${label}`)), limit: 'maxTitleChars' }];
+    case 'figure-gallery':
+      return [{ what: `Gallery-Title-${label}`, text: plain(get(`Gallery-Title-${label}`)), limit: 'maxTitleChars' }];
     case 'drag-match':
       return split(get(`Match-${label}`)).map((side, i) => ({ what: `Match-${label} ${i ? 'right' : 'left'}`, text: side, limit: 'maxItemChars' }));
     case 'multiple-choice':
@@ -417,6 +423,8 @@ function labelsOf(componentId, get) {
     case 'accordion': case 'tabs': case 'carousel': return { kind: 'label', labels: list('Item-Order') };
     case 'cards': return { kind: 'label', labels: list('Card-Order') };
     case 'hotspot': return { kind: 'label', labels: list('Hotspot-Order') };
+    case 'image-pair': return { kind: 'label', labels: list('Pair-Order') };
+    case 'figure-gallery': return { kind: 'label', labels: list('Gallery-Order') };
     case 'inline-widget': {
       const labels = list('Option-Labels').map(p => (p.split('=')[1] || '').trim()).filter(Boolean);
       return { kind: 'label', labels, needsOptionLabels: !labels.length };
@@ -449,7 +457,9 @@ for (const s of slides) {
     for (const l of info.labels) {
       const bodyKey = info.kind === 'step' ? `Step-Body-${l}`
         : id === 'cards' ? `Card-Bullets-${l}`
-        : id === 'hotspot' ? `Item-${l}-Body` : `Item-Body-${l}`;
+        : id === 'hotspot' ? `Item-${l}-Body`
+        : id === 'image-pair' ? `Pair-Body-${l}`
+        : id === 'figure-gallery' ? `Gallery-Body-${l}` : `Item-Body-${l}`;
       const text = String(get(bodyKey) || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       if (text.length > MODALITY_BODY_MAX)
         warn('MODALITY', s, `Slot-${n}-${bodyKey} is ${text.length} chars of on-screen text (max ${MODALITY_BODY_MAX}). Move the explanation into Voiceover-${info.kind === 'step' ? 'STEP' : 'CLICK'}-${l} and keep the body to key-word labels (Clark & Mayer: modality + redundancy).`);

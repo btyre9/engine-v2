@@ -1,0 +1,21 @@
+{
+  "id": "image-pair",
+  "name": "Figure Pair (compare)",
+  "kind": "hand-rolled",
+  "slotCompatibility": [
+    "wide"
+  ],
+  "defaultGating": "checklist",
+  "fields": {
+    "Pair-Order": "Required — exactly two Labels, left then right, e.g. 'Kit400, Kit800'. Each label takes a Voiceover-CLICK-<Label> clip on the slide (modality principle).",
+    "Pair-Image-<Label>": "Required per label — figure filename in course/assets/images/, shown whole in its panel (object-fit: contain, never cropped).",
+    "Pair-Title-<Label>": "Caption title under the figure (optional; falls back to the label words).",
+    "Pair-Body-<Label>": "Short caption HTML under the title (optional). Keep it to a label — the clip explains the figure."
+  },
+  "slot": {
+    "minWidth": 1100,
+    "minHeight": 480,
+    "maxItems": 2,
+    "maxTitleChars": 40
+  }
+}

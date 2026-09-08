@@ -1,0 +1,125 @@
+/* image-pair component — scoped under .cmp-image-pair. Two dark panels, each a
+   white figure box (whole image, never cropped) over a caption; the visual
+   family matches tabs / stepper panels (#16161a, 1.5 px hairline, 8 px radius).
+   Type is fixed: eyebrow 16 px, title lg, body sm. */
+
+.cmp-image-pair {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;   /* the row below queries this box's width */
+}
+.cmp-image-pair .ip-row {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  gap: 24px;
+}
+.cmp-image-pair.is-locked .ip-panel { pointer-events: none; }
+.cmp-image-pair.is-locked .ip-caption { opacity: 0.55; }
+
+.cmp-image-pair .ip-panel {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: #16161a;
+  border: 1.5px solid rgba(255,255,255,0.09);
+  border-radius: 8px;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.cmp-image-pair .ip-panel:hover { border-color: rgba(255,255,255,0.28); background: #1a1a1f; }
+.cmp-image-pair .ip-panel:focus-visible { outline: 2px solid var(--pds-focus, #fff); outline-offset: 2px; }
+.cmp-image-pair .ip-panel.is-active { border-color: var(--pds-accent); box-shadow: 0 0 0 3px rgba(213,0,28,0.18); }
+.cmp-image-pair .ip-panel.visited:not(.is-active) { border-color: rgba(213,0,28,0.45); }
+
+.cmp-image-pair .ip-figure {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF;
+  border-radius: var(--pds-radius-md);
+  overflow: hidden;
+}
+.cmp-image-pair .ip-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;   /* the figure's pixels are the content — never crop */
+  object-position: center;
+  display: block;
+}
+
+.cmp-image-pair .ip-caption {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 0.2s ease;
+}
+.cmp-image-pair .ip-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: var(--pds-font-weight-bold);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pds-accent);
+}
+.cmp-image-pair .ip-check {
+  display: none;
+  width: 18px;
+  height: 18px;
+  color: var(--pds-success, #2ecc71);
+}
+.cmp-image-pair .ip-check svg { width: 100%; height: 100%; display: block; }
+.cmp-image-pair .ip-panel.visited .ip-check { display: inline-flex; }
+.cmp-image-pair .ip-title {
+  margin: 0;
+  font-size: var(--pds-font-size-lg);
+  font-weight: var(--pds-font-weight-bold);
+  color: var(--pds-text-primary);
+  line-height: 1.2;
+}
+.cmp-image-pair .ip-body {
+  font-size: var(--pds-font-size-sm);
+  color: rgba(255,255,255,0.72);
+  line-height: 1.5;
+}
+.cmp-image-pair .ip-body p { margin: 0; }
+.cmp-image-pair .ip-body p + p { margin-top: 6px; }
+
+.cmp-image-pair .ip-divider {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.16);
+  background: #191921;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: var(--pds-font-weight-bold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.55);
+}
+
+/* Narrow slot (beside a portrait figure, or figure-media-top): stack the two
+   panels instead of squeezing them. */
+@container (max-width: 1000px) {
+  .cmp-image-pair .ip-row { flex-direction: column; }
+  .cmp-image-pair .ip-divider { display: none; }
+}

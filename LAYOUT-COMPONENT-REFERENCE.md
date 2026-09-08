@@ -150,8 +150,10 @@ write *after* that prefix.
 | `cards` | Explore Cards | hand-rolled | none | 5 |
 | `carousel` | Carousel | hand-rolled | none | 3 |
 | `drag-match` | Drag to Match | hand-rolled | checklist | 3 |
+| `figure-gallery` | Figure Gallery | hand-rolled | checklist | 4 |
 | `h5p` | H5P Content | h5p-wrapped | checklist | 1 |
 | `hotspot` | Hotspot Markers | hand-rolled | checklist | 7 |
+| `image-pair` | Figure Pair (compare) | hand-rolled | checklist | 4 |
 | `inline-widget` | Inline Widget (HTML/CSS fragment) | hand-rolled | checklist | 2 |
 | `multiple-choice` | Multiple Choice | hand-rolled | checklist | 2 |
 | `stepper` | Stepper (Required Sequence) | hand-rolled | checklist | 2 |
@@ -235,7 +237,7 @@ written as a slide-level field:
 | Component | Field per item | Clip file |
 |---|---|---|
 | `accordion`, `tabs`, `carousel` | `Voiceover-CLICK-<Label>` (or `Voiceover-TAB-<Label>`) | `<SlideID>-CLICK-<Label>.mp3` |
-| `cards`, `hotspot` | `Voiceover-CLICK-<Label>` | `<SlideID>-CLICK-<Label>.mp3` |
+| `cards`, `hotspot`, `image-pair`, `figure-gallery` | `Voiceover-CLICK-<Label>` | `<SlideID>-CLICK-<Label>.mp3` |
 | `stepper` | `Voiceover-STEP-<N>` | `<SlideID>-STEP-<N>.mp3` |
 | `inline-widget` | `Slot-N-Option-Labels: id=Label, …` then `Voiceover-CLICK-<Label>` | `<SlideID>-CLICK-<Label>.mp3` |
 
@@ -298,6 +300,24 @@ kind: hand-rolled · gating: checklist
 | `Match-Col-Right` | Right column header (optional, default 'Match') |
 | `Match-1..12` | Pipe-separated 'left term | right definition' pairs, stop at first gap |
 
+### `figure-gallery` — Figure Gallery
+
+kind: hand-rolled · gating: checklist
+
+A grid of 2–12 source figures (P29 Fig. 2-34 label close-ups, Fig. 2-36 the
+twelve PPE items), one row up to six, two rows beyond. Every tile shows its
+figure whole; selecting one opens an in-slot viewer (figure large on the left,
+caption + Previous / Next on the right) and plays its clip the first time.
+Every figure must be opened before Next unlocks. Needs a wide slot —
+`canvas-full` (1720 × 679) or `stage-media-bg`.
+
+| Field (prefix with `Slot-N-`) | Meaning |
+|---|---|
+| `Gallery-Order` | Required — comma-separated Labels, 2 to 12, in display order. Each takes a `Voiceover-CLICK-<Label>` clip |
+| `Gallery-Image-<Label>` | Required per label — filename in `course/assets/images/`; whole in the tile and in the viewer |
+| `Gallery-Title-<Label>` | Tile and viewer title (optional; falls back to the label words). ≤ 40 chars |
+| `Gallery-Body-<Label>` | Caption HTML beside the large figure (optional). A label, not a paragraph — the clip explains the figure |
+
 ### `h5p` — H5P Content
 
 kind: h5p-wrapped · gating: checklist · vendor: ../assets/vendor/h5p-standalone/main.bundle.js
@@ -319,6 +339,24 @@ kind: hand-rolled · gating: checklist
 | `Item-<Label>-Title` | Popover heading (optional, falls back to the label) |
 | `Item-<Label>-Eyebrow` | Small category label above the popover title (optional) |
 | `Item-<Label>-Side` | Popover open side, 'left'|'right' (optional; auto-derived from X position when omitted) |
+
+### `image-pair` — Figure Pair (compare)
+
+kind: hand-rolled · gating: checklist (only when a clip exists — with no clips
+the pair is browse-only, like accordion / cards)
+
+Two source figures side by side for comparison (P29 Fig. 2-28 400 V kit vs
+800 V kit, Fig. 2-32 the two glove checks, Fig. 2-5 HVT / EIP). Each panel
+shows its figure whole over a caption; selecting a panel plays its clip the
+first time. In a slot under 1000 px wide the panels stack. Needs a wide slot
+— `canvas-full`, or `figure-media-top` is too short; use `canvas-full`.
+
+| Field (prefix with `Slot-N-`) | Meaning |
+|---|---|
+| `Pair-Order` | Required — exactly two Labels, left then right. Each takes a `Voiceover-CLICK-<Label>` clip |
+| `Pair-Image-<Label>` | Required per label — filename in `course/assets/images/`; shown whole, never cropped |
+| `Pair-Title-<Label>` | Caption title under the figure (optional; falls back to the label words). ≤ 40 chars |
+| `Pair-Body-<Label>` | Short caption HTML under the title (optional). A label, not a paragraph |
 
 ### `inline-widget` — Inline Widget (HTML/CSS fragment)
 
