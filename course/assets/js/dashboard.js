@@ -2941,11 +2941,17 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
     let state = null;          // SlotEditorCore state for the current component
     let stateFor = '';         // `${slideId}|${componentId}` the state was read for
     let fitTimer = null;
+    let loadPromise = null;   // single-flight: two refreshes must not rebuild the selects twice
+    let refreshSeq = 0;       // a refresh that lost the race to a newer one stops after the await
 
     const MODALITY_MAX = 280;
 
-    async function ensureLoaded() {
-      if (loaded) return;
+    function ensureLoaded() {
+      if (loaded) return Promise.resolve();
+      if (!loadPromise) loadPromise = loadLists();
+      return loadPromise;
+    }
+    async function loadLists() {
       try {
         const [layoutsRes, componentsRes] = await Promise.all([
           fetch('/api/layouts').then((r) => r.json()),
@@ -3230,7 +3236,9 @@ Final quiz questions (slides "3FQ01" to "3FQ10") form a SILENT assessment. Do NO
         applyBtn.disabled = true;
         return;
       }
+      const seq = ++refreshSeq;
       await ensureLoaded();
+      if (seq !== refreshSeq || slideSelector.value !== slideId) return; // a newer refresh took over
       typeSelect.disabled = false;
       applyBtn.disabled = false;
       const text = storyboardEditor.value;
